@@ -343,10 +343,9 @@ export const de: TranslationDictionary = {
     aiAccountDesc:
       'Verwalte deinen persönlichen Google-AI-Studio-Schlüssel oder die Server-Inhaber-Anmeldung.',
     manageAiAccount: 'KI-Konto verwalten',
-    privacyTitle: 'Cookies, Einwilligung & lokale Daten',
+    privacyTitle: 'Cookies & lokale Daten',
     privacyDesc:
-      'Speicherkategorien prüfen, Lerndaten exportieren oder alle lokal gespeicherten Daten löschen.',
-    openCookieSettings: 'Cookie-Einstellungen öffnen',
+      'Speicherdetails prüfen, Lerndaten exportieren oder alle lokal gespeicherten Daten löschen.',
     viewPrivacyPolicy: 'Datenschutzerklärung',
     viewCookiesPage: 'Cookie- & Speicherinfos',
   },
@@ -396,33 +395,11 @@ export const de: TranslationDictionary = {
     modelOption4Neon: 'Gemini 4 Neon — Tiefes Denken (Bezahlter Tarif)',
     modelOption4Carbon: 'Gemini 4 Carbon — Maximales Denken (Bezahlter Tarif)',
   },
-  cookieDialog: {
-    title: 'Cookie- & Speichereinstellungen',
-    subtitle: 'Informationen gemäß § 165 Abs. 3 TKG 2021 und DSGVO.',
-    closeAria: 'Cookie-Einstellungen schließen',
-    intro:
-      'Lektio verwendet aktuell keine Analyse-, Statistik- oder Marketing-Cookies — sondern nur technisch notwendigen Speicher für deinen lokalen Lernbereich und die optionale KI-Sitzung. Du kannst deine Präferenzen hier jederzeit prüfen oder anpassen.',
-    necessaryTitle: 'Technisch notwendiger Speicher',
-    alwaysActive: 'Immer aktiv',
-    necessaryDesc:
-      'Umfasst das verschlüsselte HttpOnly-Cookie lektio_ai_session (KI-Sitzung), ggf. lektio_oauth_state (CSRF-Schutz) sowie lokalen Browser-Speicher (IndexedDB für Lernsammlungen und localStorage für Design, Sprache und diese Einstellung).',
-    analyticsTitle: 'Optionale Statistik & Analyse',
-    analyticsDesc: 'Derzeit nicht im Einsatz. Es werden keine Analysedienste geladen.',
-    marketingTitle: 'Marketing & Drittanbieter-Tracking',
-    marketingDesc: 'Derzeit nicht im Einsatz. Es findet kein Tracking statt.',
-    savedState: 'Gespeicherter Stand: Version {version}, {date}',
-    savedNotice: 'Einstellungen gespeichert.',
-    detailsLink: 'Details zu Cookies & Speicher',
-    rejectAll: 'Nur notwendige',
-    saveSelection: 'Auswahl speichern',
-    acceptAll: 'Alle akzeptieren',
-  },
   cookieBanner: {
-    title: 'Cookies & lokaler Browser-Speicher',
-    body: 'Lektio speichert deine Lernmaterialien und Fortschritte lokal in deinem Browser (IndexedDB/localStorage) und setzt nur bei verbundenem Gemini-Konto ein verschlüsseltes Sitzungs-Cookie. Es sind keine Analyse- oder Werbe-Tracker aktiv.',
-    customize: 'Einstellungen',
-    cookiesLink: 'Cookie-Details',
-    privacyLink: 'Datenschutz',
+    title: 'Hinweis zum Browser-Speicher',
+    body: 'Lektio nutzt nur technisch notwendigen Browser-Speicher (lokaler Lernbereich und verschlüsseltes KI-Cookie) – kein Tracking.',
+    cookiesLink: 'Details',
+    dismiss: 'Verstanden',
   },
   feedback: {
     triggerFooter: 'Feedback',
@@ -481,7 +458,7 @@ export const de: TranslationDictionary = {
     impressum: 'Impressum',
     privacy: 'Datenschutz',
     terms: 'Nutzungsbedingungen',
-    cookies: 'Cookie-Einstellungen',
+    cookies: 'Cookies & Speicher',
     contact: 'Kontakt',
   },
   legal: {
@@ -544,7 +521,7 @@ export const de: TranslationDictionary = {
       s3Items: [
         'Art. 6 Abs. 1 lit. b DSGVO (Vertragserfüllung / Bereitstellung des angeforderten Dienstes), soweit Nutzer Dokumente hochladen und eine Quiz-Generierung anfordern.',
         'Art. 6 Abs. 1 lit. f DSGVO (berechtigtes Interesse an einem sicheren und vor Missbrauch geschützten Serverbetrieb, z. B. Rate-Limiting und Server-Logs).',
-        'Art. 6 Abs. 1 lit. a DSGVO (Einwilligung), sofern im Einzelfall eine freiwillige Einwilligung eingeholt wird.',
+        '§ 165 Abs. 3 TKG 2021 (technisch notwendiger Speicher): Cookies und lokaler Browser-Speicher werden ausschließlich zur Bereitstellung des Lernbereichs und der optionalen KI-Sitzung eingesetzt – ohne Tracking oder Analyse.',
         'Hinweis für den Betreiber: Die konkrete Rechtsgrundlage hängt von der Ausgestaltung (privat vs. gewerblich) ab und sollte vor Livegang rechtlich geprüft werden.',
       ],
       s4Title: '4. Speicherdauer',
@@ -609,7 +586,7 @@ export const de: TranslationDictionary = {
       s1P1:
         'Nach § 165 Abs. 3 TKG 2021 ist das Speichern von oder der Zugriff auf Informationen im Endgerät des Nutzers (einschließlich HTTP-Cookies, IndexedDB und localStorage) grundsätzlich nur mit Einwilligung zulässig, sofern nicht technisch unbedingt erforderlich.',
       s1P2:
-        'Lektio verzichtet vollständig auf Analyse-, Statistik- und Marketing-Tracking und nutzt nur technisch notwendigen Speicher. Beim ersten Besuch zeigen wir ein Cookie- & Speicherfenster an, dessen Einstellungen unten jederzeit geändert werden können.',
+        'Lektio verzichtet vollständig auf Analyse-, Statistik- und Marketing-Tracking und nutzt nur technisch notwendigen Speicher. Da keine optionalen Tracker geladen werden, ist kein Einwilligungs-Popup nötig; beim ersten Besuch erscheint nur ein kompakter Hinweis mit Link zu dieser Seite.',
       s2Title: 'Übersicht der verwendeten Speichermechanismen',
       colName: 'Name / Technik',
       colCategory: 'Kategorie',
@@ -641,11 +618,10 @@ export const de: TranslationDictionary = {
           name: 'lektio_consent_v1, lektio_theme, lektio_locale, lektio_quiz_language (localStorage)',
           category: 'Technisch notwendig (lokaler Speicher)',
           purpose:
-            'Speichert Einwilligungspräferenzen (inkl. Version/Zeitstempel), Design (Hell/Dunkel/System), Website-Sprache und Quiz-Sprache.',
+            'Speichert das Ausblenden des Speicher-Hinweises, Design (Hell/Dunkel/System), Website-Sprache und Quiz-Sprache.',
           duration: 'Bis zur Löschung durch Nutzer',
         },
       ],
-      openButton: 'Cookie-Einstellungen öffnen & verwalten',
     },
     kontakt: {
       pageTitle: 'Kontakt & Datenschutz-Anfragen | Lektio',

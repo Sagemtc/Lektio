@@ -1,14 +1,12 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { useI18n } from '@/components/AppProviders';
-import { CookieSettingsDialog } from '@/components/legal/CookieSettingsDialog';
 import { LegalShell } from '@/components/legal/LegalShell';
 
 export default function CookiesPage() {
   const { t } = useI18n();
   const c = t.legal.cookies;
-  const [dialogOpen, setDialogOpen] = useState(false);
 
   useEffect(() => {
     document.title = c.pageTitle;
@@ -59,21 +57,6 @@ export default function CookiesPage() {
           </table>
         </div>
       </section>
-
-      <div>
-        <button
-          type="button"
-          onClick={() => setDialogOpen(true)}
-          className="min-h-11 rounded-[6px] bg-accent-solid px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-accent-solid-hover"
-        >
-          {c.openButton}
-        </button>
-      </div>
-
-      <CookieSettingsDialog
-        open={dialogOpen}
-        onClose={() => setDialogOpen(false)}
-      />
     </LegalShell>
   );
 }

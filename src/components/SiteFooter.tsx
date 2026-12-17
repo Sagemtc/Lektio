@@ -5,11 +5,9 @@ import { useState } from 'react';
 import { MessageSquarePlus } from 'lucide-react';
 import { useI18n } from './AppProviders';
 import { FeedbackDialog } from './FeedbackDialog';
-import { CookieSettingsDialog } from './legal/CookieSettingsDialog';
 
 export function SiteFooter() {
   const { t } = useI18n();
-  const [cookieDialogOpen, setCookieDialogOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
 
   return (
@@ -48,13 +46,12 @@ export function SiteFooter() {
             >
               {t.footer.terms}
             </Link>
-            <button
-              type="button"
-              onClick={() => setCookieDialogOpen(true)}
-              className="cursor-pointer text-ink-secondary hover:text-ink hover:underline"
+            <Link
+              href="/legal/cookies"
+              className="text-ink-secondary hover:text-ink hover:underline"
             >
               {t.footer.cookies}
-            </button>
+            </Link>
             <Link
               href="/legal/kontakt"
               className="text-ink-secondary hover:text-ink hover:underline"
@@ -64,11 +61,6 @@ export function SiteFooter() {
           </nav>
         </div>
       </footer>
-
-      <CookieSettingsDialog
-        open={cookieDialogOpen}
-        onClose={() => setCookieDialogOpen(false)}
-      />
 
       <FeedbackDialog
         open={feedbackOpen}

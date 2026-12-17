@@ -338,10 +338,9 @@ export const en = {
     aiAccountDesc:
       'Manage your personal Google AI Studio key or server owner session.',
     manageAiAccount: 'Manage AI Account',
-    privacyTitle: 'Cookies, Consent & Local Data',
+    privacyTitle: 'Cookies & Local Data',
     privacyDesc:
-      'Inspect storage categories, export your learning data, or clear everything stored in this browser.',
-    openCookieSettings: 'Open Cookie Settings',
+      'Review storage details, export your learning data, or clear everything stored in this browser.',
     viewPrivacyPolicy: 'Privacy Policy',
     viewCookiesPage: 'Cookie & Storage Info',
   },
@@ -389,33 +388,11 @@ export const en = {
     modelOption4Neon: 'Gemini 4 Neon — Advanced Reasoning (Paid API)',
     modelOption4Carbon: 'Gemini 4 Carbon — Frontier Reasoning (Paid API)',
   },
-  cookieDialog: {
-    title: 'Cookie & Storage Settings',
-    subtitle: 'Information pursuant to § 165(3) Austrian TKG 2021 and GDPR.',
-    closeAria: 'Close cookie settings',
-    intro:
-      'Lektio currently uses no analytics, statistics, or marketing cookies—only technically necessary storage for your local workspace and optional AI session. You can review or adjust your preferences here at any time.',
-    necessaryTitle: 'Technically necessary storage',
-    alwaysActive: 'Always active',
-    necessaryDesc:
-      'Includes the encrypted HttpOnly cookie lektio_ai_session (AI account session), optional lektio_oauth_state (CSRF protection), and local browser storage (IndexedDB for your study collections, plus localStorage for theme, language, and these preferences).',
-    analyticsTitle: 'Optional statistics & analytics',
-    analyticsDesc: 'Currently not in use. No analytics services are loaded.',
-    marketingTitle: 'Marketing & third-party tracking',
-    marketingDesc: 'Currently not in use. No tracking takes place.',
-    savedState: 'Saved state: Version {version}, {date}',
-    savedNotice: 'Preferences saved.',
-    detailsLink: 'Cookie & Storage details',
-    rejectAll: 'Necessary only',
-    saveSelection: 'Save selection',
-    acceptAll: 'Accept all',
-  },
   cookieBanner: {
-    title: 'Cookies & local browser storage',
-    body: 'Lektio keeps your study materials and progress locally in your browser (IndexedDB/localStorage) and uses an encrypted cookie only when you connect a Gemini account. No analytics or advertising trackers are active.',
-    customize: 'Customize',
-    cookiesLink: 'Cookie details',
-    privacyLink: 'Privacy Policy',
+    title: 'Browser storage notice',
+    body: 'Lektio uses only technically necessary browser storage (local workspace and encrypted AI session cookie) — no analytics or tracking.',
+    cookiesLink: 'Details',
+    dismiss: 'Got it',
   },
   feedback: {
     triggerFooter: 'Feedback',
@@ -474,7 +451,7 @@ export const en = {
     impressum: 'Legal Notice (Impressum)',
     privacy: 'Privacy Policy',
     terms: 'Terms of Use',
-    cookies: 'Cookie Settings',
+    cookies: 'Cookies & Storage',
     contact: 'Contact',
   },
   legal: {
@@ -537,7 +514,7 @@ export const en = {
       s3Items: [
         'Art. 6(1)(b) GDPR (performance of a requested service) when users upload documents and request quiz generation or grading.',
         'Art. 6(1)(f) GDPR (legitimate interest in secure, reliable, abuse-protected server operation such as rate limiting and access logs).',
-        'Art. 6(1)(a) GDPR (consent) where voluntary consent is requested.',
+        '§ 165(3) TKG 2021 (strictly necessary storage): cookies and local browser storage are used solely to provide the requested learning workspace and optional AI session — no tracking or analytics.',
         'Operator note: Confirm the exact legal bases for your deployment context (private vs. commercial/institutional) prior to public launch.',
       ],
       s4Title: '4. Retention Periods',
@@ -602,7 +579,7 @@ export const en = {
       s1P1:
         'Under § 165(3) of the Austrian Telecommunications Act 2021 (TKG 2021), storing or accessing information on a user’s device (including HTTP cookies, IndexedDB, and localStorage) requires consent unless strictly necessary to provide a service explicitly requested by the user.',
       s1P2:
-        'Lektio uses no analytics, statistics, or marketing trackers—only technically necessary storage. On your first visit, we show a cookie & storage window so you can review or set your preferences, and you can update them anytime below.',
+        'Lektio uses no analytics, statistics, or marketing trackers — only technically necessary storage. Because no optional cookies or trackers are loaded, no consent popup is needed; first-time visitors see only a brief dismissible notice linking to this page.',
       s2Title: 'Overview of Storage Mechanisms Used',
       colName: 'Name / Technology',
       colCategory: 'Category',
@@ -633,11 +610,10 @@ export const en = {
           name: 'lektio_consent_v1, lektio_theme, lektio_locale, lektio_quiz_language (localStorage)',
           category: 'Strictly necessary (Local storage)',
           purpose:
-            'Stores your consent choice (with version/timestamp), theme (Light/Dark/System), UI language, and preferred quiz language.',
+            'Remembers dismissal of the storage notice, theme (Light/Dark/System), UI language, and preferred quiz language.',
           duration: 'Until deleted by user',
         },
       ],
-      openButton: 'Open & manage Cookie Settings',
     },
     kontakt: {
       pageTitle: 'Contact & Privacy Requests | Lektio',

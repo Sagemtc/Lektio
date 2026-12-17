@@ -18,7 +18,6 @@ import type { AiAccountConfig } from '@/components/AiAccountDialog';
 import { AppHeader } from '@/components/AppHeader';
 import { useI18n, useTheme } from '@/components/AppProviders';
 import { FeedbackDialog } from '@/components/FeedbackDialog';
-import { CookieSettingsDialog } from '@/components/legal/CookieSettingsDialog';
 import { PrivacyDataControls } from '@/components/PrivacyDataControls';
 import { SiteFooter } from '@/components/SiteFooter';
 import type { Locale, QuizLanguagePreference } from '@/lib/i18n/types';
@@ -38,7 +37,6 @@ export default function SettingsPage() {
 
   const [aiConfig, setAiConfig] = useState<AiAccountConfig | null>(null);
   const [aiDialogOpen, setAiDialogOpen] = useState(false);
-  const [cookieDialogOpen, setCookieDialogOpen] = useState(false);
   const [feedbackDialogOpen, setFeedbackDialogOpen] = useState(false);
   const [feedbackEntries, setFeedbackEntries] = useState<
     StoredFeedbackEntry[] | null
@@ -337,24 +335,17 @@ export default function SettingsPage() {
               {t.settings.privacyDesc}
             </p>
             <div className="mt-4 flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={() => setCookieDialogOpen(true)}
-                className="min-h-10 rounded-[6px] border border-border-strong bg-surface px-4 py-2 text-sm font-medium text-ink transition-colors hover:bg-subtle"
+              <Link
+                href="/legal/cookies"
+                className="inline-flex min-h-10 items-center rounded-[6px] border border-border-strong bg-surface px-4 py-2 text-sm font-medium text-ink transition-colors hover:bg-subtle"
               >
-                {t.settings.openCookieSettings}
-              </button>
+                {t.settings.viewCookiesPage}
+              </Link>
               <Link
                 href="/legal/datenschutz"
                 className="text-sm font-medium text-accent-text hover:underline"
               >
                 {t.settings.viewPrivacyPolicy}
-              </Link>
-              <Link
-                href="/legal/cookies"
-                className="text-sm font-medium text-accent-text hover:underline"
-              >
-                {t.settings.viewCookiesPage}
               </Link>
             </div>
           </section>
@@ -459,11 +450,6 @@ export default function SettingsPage() {
           </section>
         </div>
       </main>
-
-      <CookieSettingsDialog
-        open={cookieDialogOpen}
-        onClose={() => setCookieDialogOpen(false)}
-      />
 
       <FeedbackDialog
         open={feedbackDialogOpen}

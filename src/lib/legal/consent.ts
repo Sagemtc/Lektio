@@ -86,3 +86,16 @@ export function hasOptionalConsent(
   const prefs = getConsentPreferences();
   return category === 'analytics' ? prefs.analytics : prefs.marketing;
 }
+
+export function dismissStorageNotice(): ConsentPreferences {
+  return saveConsentPreferences({ analytics: false, marketing: false });
+}
+
+export function isStorageNoticeDismissed(): boolean {
+  if (typeof window === 'undefined') return true;
+  try {
+    return Boolean(window.localStorage.getItem(CONSENT_STORAGE_KEY));
+  } catch {
+    return false;
+  }
+}

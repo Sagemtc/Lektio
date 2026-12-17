@@ -4,6 +4,7 @@ import {
   CONSENT_STORAGE_KEY,
   CONSENT_VERSION,
   getConsentPreferences,
+  isStorageNoticeDismissed,
 } from '@/lib/legal/consent';
 import { FeedbackSubmissionSchema } from '@/lib/schemas/api';
 
@@ -52,5 +53,6 @@ describe('consent preferences helper (SSR-safe)', () => {
       analytics: false,
       marketing: false,
     });
+    expect(isStorageNoticeDismissed()).toBe(true);
   });
 });
