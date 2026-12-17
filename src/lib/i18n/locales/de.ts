@@ -29,7 +29,7 @@ export const de: TranslationDictionary = {
     newSessionShort: 'Neu',
     aiAccount: 'KI-Konto',
     yourGemini: 'Dein Gemini',
-    ownerGemini: 'Inhaber · Gemini',
+    ownerGemini: 'Inhaber (Gemini)',
     hostGemini: 'Server-Gemini',
     connectAi: 'KI verbinden',
     languageLabel: 'Website-Sprache',
@@ -78,7 +78,7 @@ export const de: TranslationDictionary = {
     aiNeedsTitle: 'Was die KI benötigt',
     aiFormatsLabel: 'Unterstützte Dateiformate',
     aiFormatsValue:
-      'PDF, DOCX, PPTX, TXT, Markdown, JPG/PNG · bis zu 15 MB pro Datei (max. 10 Dateien).',
+      'PDF, DOCX, PPTX, TXT, Markdown, JPG/PNG – bis zu 15 MB pro Datei (max. 10 Dateien).',
     aiAccountLabel: 'Gemini-KI-Konto',
     aiAccountReady:
       'Verbunden ({model}) — bereit, Quizze aus deinen Unterlagen zu erstellen.',
@@ -94,7 +94,7 @@ export const de: TranslationDictionary = {
     sampleCardLabel: 'Integriertes Beispiel-Quiz',
     sampleCardTitle: 'Zellatmung & ATP-Synthese (Cellular Respiration)',
     sampleCardMeta:
-      '2 Beispieldokumente · 7 interaktive Fragen quer durch alle Fragetypen · funktioniert sofort ohne Gemini-Schlüssel.',
+      '2 Beispieldokumente, 7 interaktive Fragen quer durch alle Fragetypen – funktioniert sofort ohne Gemini-Schlüssel.',
     feedbackPrompt: 'Unklare Frage entdeckt oder einen Verbesserungsvorschlag?',
     collectionsHeading: 'Lernsammlungen',
     topicPracticeBadge: 'Themenübung',
@@ -153,7 +153,7 @@ export const de: TranslationDictionary = {
     teacherNotesPlaceholder:
       'z. B. Laut Lehrkraft kein Taschenrechner erlaubt (bitte glatte Zahlen), immer zuerst die Definitionsmenge angeben und komplexe Zahlen weglassen.',
     dropzoneTitle: 'Notizen oder Lehrbuchkapitel hierher ziehen oder vom Gerät auswählen',
-    dropzoneFormats: 'PDF, DOCX, PPTX, TXT, Markdown, JPG/PNG · Bis zu 15 MB pro Datei (max. 10 Dateien)',
+    dropzoneFormats: 'PDF, DOCX, PPTX, TXT, Markdown, JPG/PNG – Bis zu 15 MB pro Datei (max. 10 Dateien)',
     selectFiles: 'Dateien auswählen',
     selectFilesAria: 'Lernunterlagen zum Hochladen auswählen',
     processingFiles: '{count} Datei(en) werden verarbeitet…',
@@ -201,11 +201,11 @@ export const de: TranslationDictionary = {
     uploadPromptHint: 'Lade mindestens ein Dokument hoch, um zu beginnen.',
     topicPromptMissingHint:
       'Beschreibe oben, was du üben möchtest, um zu beginnen.',
-    readySummary: '{docs} Dokument(e) bereit · {count} Fragen',
-    readyTopicSummary: 'Themenübung bereit · {count} Fragen',
-    usingUserKey: 'Dein Gemini-Schlüssel ({hint}) · {model}',
-    usingOwnerKey: 'Server-Inhaber-Gemini · {model}',
-    usingHostKey: 'Host-Gemini · {model}',
+    readySummary: '{docs} Dokument(e) bereit, {count} Fragen',
+    readyTopicSummary: 'Themenübung bereit, {count} Fragen',
+    usingUserKey: 'Dein Gemini-Schlüssel ({hint}) – {model}',
+    usingOwnerKey: 'Server-Inhaber-Gemini – {model}',
+    usingHostKey: 'Host-Gemini – {model}',
     notConnectedHint: 'Kein Gemini-Konto verbunden (Demo-Modus verfügbar)',
     generateDemo: 'Demo-Quiz erstellen',
     generatingWithGemini: 'Fragen werden mit Gemini erstellt…',
@@ -403,7 +403,7 @@ export const de: TranslationDictionary = {
     analyticsDesc: 'Derzeit nicht im Einsatz. Es werden keine Analysedienste geladen.',
     marketingTitle: 'Marketing & Drittanbieter-Tracking',
     marketingDesc: 'Derzeit nicht im Einsatz. Es findet kein Tracking statt.',
-    savedState: 'Gespeicherter Stand: Version {version} · {date}',
+    savedState: 'Gespeicherter Stand: Version {version}, {date}',
     savedNotice: 'Einstellungen gespeichert.',
     detailsLink: 'Details zu Cookies & Speicher',
     rejectAll: 'Nur notwendige',
@@ -469,7 +469,7 @@ export const de: TranslationDictionary = {
   },
   footer: {
     tagline:
-      'Lektio · Aktive Lernplattform · KI-gestützte Lernfragen mit Google Gemini',
+      'Lektio – Aktive Lernplattform, KI-gestützte Lernfragen mit Google Gemini',
     navAria: 'Rechtliches',
     impressum: 'Impressum',
     privacy: 'Datenschutz',
@@ -479,7 +479,7 @@ export const de: TranslationDictionary = {
   },
   legal: {
     navAria: 'Rechtliche Seiten',
-    eyebrow: 'Rechtliche Informationen · Österreich / EU',
+    eyebrow: 'Rechtliche Informationen, Österreich / EU',
     authoritativeNote: '',
     operatorBannerTitle:
       'Hinweis für den Website-Betreiber (vor Veröffentlichung prüfen)',

@@ -53,7 +53,7 @@ export function FirstVisitCookieBanner() {
                   >
                     {t.cookieBanner.cookiesLink}
                   </Link>
-                  {' · '}
+                  {' — '}
                   <Link
                     href="/legal/datenschutz"
                     className="font-medium text-accent-text underline"

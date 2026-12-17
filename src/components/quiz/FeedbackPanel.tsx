@@ -39,7 +39,7 @@ export function formatUserAnswerSummary(
   }
   if (question.type === 'fill_in_blank') {
     return answer.blankAnswers?.some((b) => b.trim())
-      ? answer.blankAnswers.map((b) => b.trim() || '—').join(' · ')
+      ? answer.blankAnswers.map((b) => b.trim() || '—').join(', ')
       : fb?.noEntry ?? 'No entry';
   }
   if (question.type === 'matching') {
@@ -69,7 +69,7 @@ export function formatCorrectAnswerSummary(question: QuizQuestion): string {
       .map((item, i) => `${i + 1}. ${item}`)
       .join(' → ');
   }
-  return question.correctAnswer.join(' · ');
+  return question.correctAnswer.join(', ');
 }
 
 export function FeedbackPanel({
@@ -238,7 +238,7 @@ export function FeedbackPanel({
             <span className="font-medium text-ink">
               {t.quiz.feedback.source}
             </span>
-            <span>{sourceParts.join(' · ')}</span>
+            <span>{sourceParts.join(', ')}</span>
           </div>
           {question.source.excerpt && (
             <details className="mt-1.5">

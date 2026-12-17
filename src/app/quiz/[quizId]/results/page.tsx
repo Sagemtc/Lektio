@@ -504,7 +504,7 @@ export default function QuizResultsPage() {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-mono text-xs text-ink-muted">
                       {interpolate(t.results.questionPrefix, { num: idx + 1 })}{' '}
-                      · {q.topic}
+                      — {q.topic}
                     </span>
                     <ResultBadge status={status} />
                   </div>
@@ -577,7 +577,7 @@ export default function QuizResultsPage() {
                           className="h-3.5 w-3.5 text-accent-text"
                           aria-hidden="true"
                         />
-                        <span>{sourceParts.join(' · ')}</span>
+                        <span>{sourceParts.join(', ')}</span>
                       </p>
                     ) : (
                       <span />
@@ -590,7 +590,7 @@ export default function QuizResultsPage() {
                           quizTitle: quiz.title,
                           questionText: q.question,
                           questionType: q.type,
-                          sourceLabel: sourceParts.join(' · ') || undefined,
+                          sourceLabel: sourceParts.join(', ') || undefined,
                         })
                       }
                       className="inline-flex items-center gap-1 text-xs font-medium text-ink-secondary transition-colors hover:text-accent-text hover:underline"

@@ -27,7 +27,7 @@ export const en = {
     newSessionShort: 'New',
     aiAccount: 'AI Account',
     yourGemini: 'Your Gemini',
-    ownerGemini: 'Owner · Gemini',
+    ownerGemini: 'Owner (Gemini)',
     hostGemini: 'Host Gemini',
     connectAi: 'Connect AI',
     languageLabel: 'Website language',
@@ -76,7 +76,7 @@ export const en = {
     aiNeedsTitle: 'What the AI needs',
     aiFormatsLabel: 'Supported file types',
     aiFormatsValue:
-      'PDF, DOCX, PPTX, TXT, Markdown, JPG/PNG · up to 15 MB per file (max 10 files).',
+      'PDF, DOCX, PPTX, TXT, Markdown, JPG/PNG — up to 15 MB per file (max 10 files).',
     aiAccountLabel: 'Gemini AI account',
     aiAccountReady:
       'Connected ({model}) — ready to generate quizzes from your uploaded documents.',
@@ -92,7 +92,7 @@ export const en = {
     sampleCardLabel: 'Built-in sample quiz',
     sampleCardTitle: 'Cellular Respiration & ATP Synthesis',
     sampleCardMeta:
-      '2 sample documents · 7 interactive questions across all question types · works offline without a Gemini key.',
+      '2 sample documents, 7 interactive questions across all question types — works offline without a Gemini key.',
     feedbackPrompt: 'Spotted a confusing question or have an idea?',
     collectionsHeading: 'Learning collections',
     topicPracticeBadge: 'Topic practice',
@@ -151,7 +151,7 @@ export const en = {
     teacherNotesPlaceholder:
       'e.g., Teacher said calculators are not allowed (keep numbers clean), always state the domain first, and skip complex numbers.',
     dropzoneTitle: 'Upload notes or a textbook chapter here, or browse your device',
-    dropzoneFormats: 'PDF, DOCX, PPTX, TXT, Markdown, JPG/PNG · Up to 15 MB per file (max 10 files)',
+    dropzoneFormats: 'PDF, DOCX, PPTX, TXT, Markdown, JPG/PNG — Up to 15 MB per file (max 10 files)',
     selectFiles: 'Select files',
     selectFilesAria: 'Choose study documents to upload',
     processingFiles: 'Processing {count} file(s)…',
@@ -197,11 +197,11 @@ export const en = {
       'Or type specific chapters/concepts, e.g. Chapter 3, enzyme kinetics',
     uploadPromptHint: 'Upload or select at least one document to begin.',
     topicPromptMissingHint: 'Describe what you want to study above to begin.',
-    readySummary: '{docs} document(s) ready · {count} questions',
-    readyTopicSummary: 'Topic practice ready · {count} questions',
-    usingUserKey: 'Using your Gemini key ({hint}) · {model}',
-    usingOwnerKey: 'Using Server Owner Gemini · {model}',
-    usingHostKey: 'Using Host Gemini · {model}',
+    readySummary: '{docs} document(s) ready, {count} questions',
+    readyTopicSummary: 'Topic practice ready, {count} questions',
+    usingUserKey: 'Using your Gemini key ({hint}) — {model}',
+    usingOwnerKey: 'Using Server Owner Gemini — {model}',
+    usingHostKey: 'Using Host Gemini — {model}',
     notConnectedHint: 'No Gemini account connected (Demo Mode available)',
     generateDemo: 'Generate Demo Quiz',
     generatingWithGemini: 'Generating questions with Gemini…',
@@ -396,7 +396,7 @@ export const en = {
     analyticsDesc: 'Currently not in use. No analytics services are loaded.',
     marketingTitle: 'Marketing & third-party tracking',
     marketingDesc: 'Currently not in use. No tracking takes place.',
-    savedState: 'Saved state: Version {version} · {date}',
+    savedState: 'Saved state: Version {version}, {date}',
     savedNotice: 'Preferences saved.',
     detailsLink: 'Cookie & Storage details',
     rejectAll: 'Necessary only',
@@ -462,7 +462,7 @@ export const en = {
   },
   footer: {
     tagline:
-      'Lektio · Active Learning Platform · AI-assisted quizzes with Google Gemini',
+      'Lektio — Active Learning Platform, AI-assisted quizzes with Google Gemini',
     navAria: 'Legal',
     impressum: 'Legal Notice (Impressum)',
     privacy: 'Privacy Policy',
@@ -472,7 +472,7 @@ export const en = {
   },
   legal: {
     navAria: 'Legal pages',
-    eyebrow: 'Legal Information · Austria / EU',
+    eyebrow: 'Legal Information, Austria / EU',
     authoritativeNote:
       'English translation for convenience. For operation under Austrian law, the German version is legally authoritative.',
     operatorBannerTitle: 'Note for the website operator (check before publishing)',

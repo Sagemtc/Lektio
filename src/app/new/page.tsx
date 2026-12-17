@@ -609,10 +609,10 @@ function NewSessionContent() {
                                     {doc.filename}
                                   </p>
                                   <p className="font-mono text-xs text-ink-muted">
-                                    {formatBytes(doc.sizeBytes)} ·{' '}
+                                    {formatBytes(doc.sizeBytes)},{' '}
                                     {doc.wordCount.toLocaleString()} {t.common.words}
                                     {doc.pageCount
-                                      ? ` · ${doc.pageCount} ${t.common.pages}`
+                                      ? `, ${doc.pageCount} ${t.common.pages}`
                                       : ''}
                                   </p>
                                 </div>

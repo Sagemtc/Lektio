@@ -70,7 +70,7 @@ export function SourceModeBadge({
       )}
     >
       <Sparkles className="h-3 w-3" aria-hidden="true" />
-      <span>{model ? `Gemini · ${model}` : t.common.geminiAi}</span>
+      <span>{model ? `Gemini (${model})` : t.common.geminiAi}</span>
     </span>
   );
 }

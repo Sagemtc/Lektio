@@ -494,11 +494,11 @@ export default function DashboardPage() {
                           {col.isDemo && <SourceModeBadge generatedBy="demo" />}
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs text-ink-muted">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-xs text-ink-muted">
                           {col.documents.length === 0 && col.studyPrompt ? (
                             <span className="inline-flex items-center gap-1 text-accent-text">
                               <PenLine className="h-3 w-3" aria-hidden="true" />
-                              <span>{t.dashboard.topicPracticeBadge}</span>
+                              <span>{t.dashboard.topicPracticeBadge},</span>
                             </span>
                           ) : (
                             <>
@@ -506,15 +506,13 @@ export default function DashboardPage() {
                                 {col.documents.length}{' '}
                                 {col.documents.length === 1
                                   ? t.common.document
-                                  : t.common.documents}
+                                  : t.common.documents},
                               </span>
-                              <span>·</span>
                               <span>
-                                {totalWords.toLocaleString()} {t.common.words}
+                                {totalWords.toLocaleString()} {t.common.words},
                               </span>
                             </>
                           )}
-                          <span>·</span>
                           <span>
                             {colQuizzes.length}{' '}
                             {colQuizzes.length === 1
@@ -644,10 +642,10 @@ export default function DashboardPage() {
                             <p className="mt-0.5 font-mono text-xs text-ink-muted">
                               {quiz.mode === 'exam'
                                 ? t.dashboard.examMode
-                                : t.dashboard.practiceMode}{' '}
-                              · {quiz.questions.length} {t.common.questions} ·{' '}
+                                : t.dashboard.practiceMode}
+                              , {quiz.questions.length} {t.common.questions},{' '}
                               {quiz.status === 'completed'
-                                ? `${t.dashboard.scoreLabel} ${pct}% · ${formatDuration(quiz.elapsedSeconds)}`
+                                ? `${t.dashboard.scoreLabel} ${pct}%, ${formatDuration(quiz.elapsedSeconds)}`
                                 : `${t.dashboard.inProgressLabel} (${answered}/${quiz.questions.length})`}
                             </p>
                           </div>

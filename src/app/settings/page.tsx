@@ -302,11 +302,11 @@ export default function SettingsPage() {
               {aiConfig && (
                 <p className="mt-1.5 font-mono text-xs text-ink-muted">
                   {aiConfig.authSource === 'user_key'
-                    ? `${t.nav.yourGemini} (${aiConfig.keyHint}) · ${aiConfig.model}`
+                    ? `${t.nav.yourGemini} (${aiConfig.keyHint}) — ${aiConfig.model}`
                     : aiConfig.authSource === 'owner_session'
-                      ? `${t.nav.ownerGemini} · ${aiConfig.model}`
+                      ? `${t.nav.ownerGemini} — ${aiConfig.model}`
                       : aiConfig.authSource === 'server_default'
-                        ? `${t.nav.hostGemini} · ${aiConfig.model}`
+                        ? `${t.nav.hostGemini} — ${aiConfig.model}`
                         : t.newSession.notConnectedHint}
                 </p>
               )}

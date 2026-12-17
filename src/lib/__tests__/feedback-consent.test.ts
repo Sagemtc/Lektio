@@ -17,7 +17,7 @@ describe('FeedbackSubmissionSchema', () => {
         quizTitle: 'Cellular Respiration',
         questionText: 'Which enzyme synthesizes ATP?',
         questionType: 'single_choice',
-        sourceLabel: 'biology.pdf · p. 4',
+        sourceLabel: 'biology.pdf, p. 4',
       },
     });
     expect(res.success).toBe(true);

@@ -81,8 +81,8 @@ export default function DatenschutzPage() {
           <p className="font-semibold text-ink">{d.dsbName}</p>
           <p>{d.dsbAddress}</p>
           <p>
-            Tel: +43 1 52 152-0 · E-Mail:{' '}
-            <span className="font-mono">dsb@dsb.gv.at</span> · Web:{' '}
+            Tel: +43 1 52 152-0, E-Mail:{' '}
+            <span className="font-mono">dsb@dsb.gv.at</span>, Web:{' '}
             <a
               href="https://www.dsb.gv.at/"
               target="_blank"

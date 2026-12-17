@@ -391,18 +391,15 @@ export default function QuizPlayerPage() {
 
         <article className="rounded-[8px] border border-border-subtle bg-surface p-5 sm:p-8">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle pb-3.5">
-            <div className="flex flex-wrap items-center gap-2 font-mono text-xs text-ink-muted">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-xs text-ink-muted">
               <span className="font-medium text-accent-text">
-                {t.quiz.types[currentQuestion.type]}
+                {t.quiz.types[currentQuestion.type]},
               </span>
-              <span>·</span>
-              <span className="capitalize">{currentQuestion.difficulty}</span>
-              {currentQuestion.topic && (
-                <>
-                  <span>·</span>
-                  <span>{currentQuestion.topic}</span>
-                </>
-              )}
+              <span className="capitalize">
+                {currentQuestion.difficulty}
+                {currentQuestion.topic ? ',' : ''}
+              </span>
+              {currentQuestion.topic && <span>{currentQuestion.topic}</span>}
             </div>
             <span className="font-mono text-xs text-ink-muted">
               {formatDuration(quiz.elapsedSeconds)}
@@ -567,7 +564,7 @@ export default function QuizPlayerPage() {
             currentQuestion.source.section,
           ]
             .filter(Boolean)
-            .join(' · '),
+            .join(', '),
         }}
       />
     </div>
