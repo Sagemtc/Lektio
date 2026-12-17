@@ -1,0 +1,272 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light dark;
+
+  --bg-canvas: #F7F5F0;
+  --bg-surface: #FFFFFF;
+  --bg-subtle: #EFECE4;
+  --border-subtle: #E2DDD3;
+  --border-strong: #B8B0A2;
+
+  --text-primary: #1C1B18;
+  --text-secondary: #524E46;
+  --text-muted: #6B665C;
+
+  --accent-solid: #1B4D3E;
+  --accent-solid-hover: #143B2F;
+  --accent-text: #1B4D3E;
+  --accent-border: #1B4D3E;
+  --accent-soft: #E7F0EC;
+  --accent-soft-hover: #D8E7E0;
+
+  --correct: #1B6B46;
+  --correct-bg: #ECF7F1;
+  --correct-border: #9ED1B7;
+
+  --partial: #8A5600;
+  --partial-bg: #FDF6E7;
+  --partial-border: #E5C37F;
+
+  --incorrect: #B3261E;
+  --incorrect-bg: #FDF1F0;
+  --incorrect-border: #E5A9A4;
+  --danger-solid: #B3261E;
+  --danger-solid-hover: #931E17;
+
+  --backdrop: rgba(28, 27, 24, 0.42);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg-canvas: #161614;
+    --bg-surface: #1E1E1B;
+    --bg-subtle: #272622;
+    --border-subtle: #33322D;
+    --border-strong: #525048;
+
+    --text-primary: #EDEAE2;
+    --text-secondary: #BCB7AB;
+    --text-muted: #989386;
+
+    --accent-solid: #266A54;
+    --accent-solid-hover: #1F5946;
+    --accent-text: #6AC4A5;
+    --accent-border: #3D8B72;
+    --accent-soft: #1B3029;
+    --accent-soft-hover: #223D34;
+
+    --correct: #5CC48E;
+    --correct-bg: #172B21;
+    --correct-border: #2C5942;
+
+    --partial: #E5B35A;
+    --partial-bg: #2B2314;
+    --partial-border: #5E4820;
+
+    --incorrect: #F08078;
+    --incorrect-bg: #2E1918;
+    --incorrect-border: #663330;
+    --danger-solid: #C93B32;
+    --danger-solid-hover: #B03028;
+
+    --backdrop: rgba(8, 8, 7, 0.68);
+  }
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]),
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg-canvas: #161614;
+  --bg-surface: #1E1E1B;
+  --bg-subtle: #272622;
+  --border-subtle: #33322D;
+  --border-strong: #525048;
+
+  --text-primary: #EDEAE2;
+  --text-secondary: #BCB7AB;
+  --text-muted: #989386;
+
+  --accent-solid: #266A54;
+  --accent-solid-hover: #1F5946;
+  --accent-text: #6AC4A5;
+  --accent-border: #3D8B72;
+  --accent-soft: #1B3029;
+  --accent-soft-hover: #223D34;
+
+  --correct: #5CC48E;
+  --correct-bg: #172B21;
+  --correct-border: #2C5942;
+
+  --partial: #E5B35A;
+  --partial-bg: #2B2314;
+  --partial-border: #5E4820;
+
+  --incorrect: #F08078;
+  --incorrect-bg: #2E1918;
+  --incorrect-border: #663330;
+  --danger-solid: #C93B32;
+  --danger-solid-hover: #B03028;
+
+  --backdrop: rgba(8, 8, 7, 0.68);
+}
+
+:root:has(> head > meta[name="color-scheme"][content="light"]),
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+@theme inline {
+  --font-sans: var(--font-ibm-plex-sans), system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-ibm-plex-mono), ui-monospace, SFMono-Regular, monospace;
+
+  --color-canvas: var(--bg-canvas);
+  --color-surface: var(--bg-surface);
+  --color-subtle: var(--bg-subtle);
+  --color-border-subtle: var(--border-subtle);
+  --color-border-strong: var(--border-strong);
+
+  --color-ink: var(--text-primary);
+  --color-ink-secondary: var(--text-secondary);
+  --color-ink-muted: var(--text-muted);
+
+  --color-accent-solid: var(--accent-solid);
+  --color-accent-solid-hover: var(--accent-solid-hover);
+  --color-accent-text: var(--accent-text);
+  --color-accent-border: var(--accent-border);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-soft-hover: var(--accent-soft-hover);
+
+  --color-correct: var(--correct);
+  --color-correct-bg: var(--correct-bg);
+  --color-correct-border: var(--correct-border);
+
+  --color-partial: var(--partial);
+  --color-partial-bg: var(--partial-bg);
+  --color-partial-border: var(--partial-border);
+
+  --color-incorrect: var(--incorrect);
+  --color-incorrect-bg: var(--incorrect-bg);
+  --color-incorrect-border: var(--incorrect-border);
+  --color-danger-solid: var(--danger-solid);
+  --color-danger-solid-hover: var(--danger-solid-hover);
+}
+
+html {
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  accent-color: var(--accent-solid);
+}
+
+body {
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Accessible focus indicators */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
+}
+
+/* Skip link */
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  z-index: 100;
+  background: var(--accent-solid);
+  color: #ffffff;
+  padding: 0.625rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  border-radius: 0 0 6px 0;
+}
+
+.skip-link:focus {
+  left: 0;
+}
+
+/* Visually hidden utility for screen readers */
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+/* Native modal dialog scroll containment & backdrop */
+@layer base {
+  dialog:modal {
+    overscroll-behavior: contain;
+    overflow-x: hidden;
+    margin: auto;
+    border: 1px solid var(--border-subtle);
+    border-radius: 8px;
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    padding: 0;
+    max-width: min(28rem, calc(100vw - 2rem));
+    width: 100%;
+  }
+
+  dialog::backdrop {
+    background: var(--backdrop);
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+}
+
+/* Semantic progress bar */
+progress.lektio-progress {
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  border: none;
+  background-color: var(--border-subtle);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+progress.lektio-progress::-webkit-progress-bar {
+  background-color: var(--border-subtle);
+  border-radius: 999px;
+}
+
+progress.lektio-progress::-webkit-progress-value {
+  background-color: var(--accent-solid);
+  border-radius: 999px;
+  transition: width 220ms ease-out;
+}
+
+progress.lektio-progress::-moz-progress-bar {
+  background-color: var(--accent-solid);
+  border-radius: 999px;
+}
+
+/* Purposeful, reduced-motion-safe reveal */
+.feedback-reveal {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: fadeSlideIn 180ms ease-out;
+  }
+}
+
+@keyframes fadeSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

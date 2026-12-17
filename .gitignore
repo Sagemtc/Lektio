@@ -1,0 +1,28 @@
+# Dependencies
+node_modules/
+
+# Next.js / build outputs
+.next/
+out/
+build/
+*.tsbuildinfo
+
+# Environment & local secrets
+.env
+.env.*
+!.env.example
+
+# Local runtime data & server deploy files
+data/
+deploy/
+
+# Test / coverage / logs
+coverage/
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# OS / editor metadata
+.DS_Store
+.directory
+Thumbs.db
