@@ -60,21 +60,21 @@ export const de: TranslationDictionary = {
     noWeakTopics: 'Aktuell keine schwachen Themen',
     completeQuizHint: 'Schließe ein Quiz ab, um Themen-Einblicke zu erhalten',
     emptyEyebrow: 'Erste Schritte',
-    emptyTitle: 'Lade Notizen oder ein Lehrbuchkapitel hoch, um ein Quiz zu erstellen.',
+    emptyTitle: 'Verwandle deine Vorlesungsnotizen in Quizze',
     emptyDesc:
-      'Verwandle Vorlesungsfolien, PDFs, Mitschriften oder Diagramme in fokussierte Übungsfragen — oder beschreibe ein Thema wie Mathematik direkt ohne Datei samt optionalen Hinweisen der Lehrkraft.',
+      'Lade PDFs, Folien, Mitschriften oder Diagramme hoch – oder beschreibe ein Thema wie Mathe – und übe mit interaktiven Fragen, sofortigem Feedback und Quellenverweisen.',
     emptyUploadCta: 'Lernmaterial hochladen',
     loadSampleCta: 'Beispiel-Quiz testen (ohne Schlüssel)',
     walkthroughHeading: 'So funktioniert Lektio',
-    step1Title: 'Material hochladen oder Thema beschreiben',
+    step1Title: 'Notizen hochladen',
     step1Desc:
-      'Ziehe Folien, Lehrbuchkapitel oder Notizen hoch — oder beschreibe ein Thema wie Mathe samt Lehrkraft-Hinweisen.',
-    step2Title: 'Quiz konfigurieren',
+      'Ziehe Vorlesungsfolien, PDFs oder Notizen hoch – oder beschreibe ein Thema ohne Datei.',
+    step2Title: 'Quiz erstellen',
     step2Desc:
-      'Wähle Fragenanzahl, Schwierigkeitsgrad, Übungs- oder Prüfungsmodus und Quiz-Sprache.',
-    step3Title: 'Üben mit Quellenangaben',
+      'Wähle Fragenanzahl, Schwierigkeit sowie Übungs- oder Prüfungsmodus für dein Gemini-Quiz.',
+    step3Title: 'Mit Feedback üben',
     step3Desc:
-      'Beantworte abwechslungsreiche Fragetypen mit sofortigem Feedback und Seitenverweis.',
+      'Beantworte abwechslungsreiche Fragen mit sofortigen Erklärungen und Seitenverweisen.',
     aiNeedsTitle: 'Was die KI benötigt',
     aiFormatsLabel: 'Unterstützte Dateiformate',
     aiFormatsValue:

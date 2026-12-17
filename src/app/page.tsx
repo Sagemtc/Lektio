@@ -126,26 +126,29 @@ export default function DashboardPage() {
         id="main-content"
         className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6 sm:py-10"
       >
-        <div className="flex flex-col justify-between gap-4 border-b border-border-subtle pb-6 sm:flex-row sm:items-end">
-          <div>
-            <p className="font-mono text-xs uppercase tracking-wider text-ink-muted">
-              {t.dashboard.eyebrow}
-            </p>
-            <h1 className="mt-1 text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
-              {t.dashboard.heading}
-            </h1>
-          </div>
+        {loading && <h1 className="visually-hidden">{t.dashboard.heading}</h1>}
+        {!loading && collections.length > 0 && (
+          <div className="flex flex-col justify-between gap-4 border-b border-border-subtle pb-6 sm:flex-row sm:items-end">
+            <div>
+              <p className="font-mono text-xs uppercase tracking-wider text-ink-muted">
+                {t.dashboard.eyebrow}
+              </p>
+              <h1 className="mt-1 text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
+                {t.dashboard.heading}
+              </h1>
+            </div>
 
-          {inProgressQuiz && (
-            <Link
-              href={`/quiz/${inProgressQuiz.id}`}
-              className="inline-flex min-h-11 items-center gap-2 self-start rounded-[6px] border border-accent-border bg-accent-soft px-4 py-2 text-sm font-medium text-accent-text transition-colors hover:bg-accent-soft-hover sm:self-auto"
-            >
-              <RotateCcw className="h-4 w-4" aria-hidden="true" />
-              <span>{t.dashboard.resumeQuiz}</span>
-            </Link>
-          )}
-        </div>
+            {inProgressQuiz && (
+              <Link
+                href={`/quiz/${inProgressQuiz.id}`}
+                className="inline-flex min-h-11 items-center gap-2 self-start rounded-[6px] border border-accent-border bg-accent-soft px-4 py-2 text-sm font-medium text-accent-text transition-colors hover:bg-accent-soft-hover sm:self-auto"
+              >
+                <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                <span>{t.dashboard.resumeQuiz}</span>
+              </Link>
+            )}
+          </div>
+        )}
 
         {!loading &&
           collections.length > 0 &&
@@ -249,15 +252,15 @@ export default function DashboardPage() {
             <div className="h-24 animate-pulse rounded-[8px] border border-border-subtle bg-surface" />
           </div>
         ) : collections.length === 0 ? (
-          <div className="mt-8 space-y-6">
+          <div className="space-y-6">
             {/* Hero First-Step Prompt + 3-Step Walkthrough */}
             <section className="rounded-[8px] border border-border-subtle bg-surface p-6 sm:p-8">
               <p className="font-mono text-xs uppercase tracking-wider text-accent-text">
                 {t.dashboard.emptyEyebrow}
               </p>
-              <h2 className="mt-1.5 max-w-2xl text-xl font-semibold tracking-tight text-ink sm:text-2xl">
+              <h1 className="mt-1.5 max-w-2xl text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
                 {t.dashboard.emptyTitle}
-              </h2>
+              </h1>
               <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-secondary">
                 {t.dashboard.emptyDesc}
               </p>
@@ -285,9 +288,9 @@ export default function DashboardPage() {
 
               {/* 3-Step Quick Walkthrough */}
               <div className="mt-7 border-t border-border-subtle pt-6">
-                <p className="font-mono text-xs uppercase tracking-wider text-ink-muted">
+                <h2 className="font-mono text-xs uppercase tracking-wider text-ink-muted">
                   {t.dashboard.walkthroughHeading}
-                </p>
+                </h2>
                 <ol className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-3">
                   <li className="rounded-[6px] border border-border-subtle bg-canvas p-4">
                     <span className="font-mono text-xs font-semibold text-accent-text">

@@ -58,21 +58,21 @@ export const en = {
     noWeakTopics: 'No weak topics flagged yet',
     completeQuizHint: 'Complete a quiz to see topic insights',
     emptyEyebrow: 'Getting Started',
-    emptyTitle: 'Upload notes or a textbook chapter to make a quiz.',
+    emptyTitle: 'Turn your lecture notes into quizzes',
     emptyDesc:
-      'Turn your lecture slides, PDFs, notes, or diagrams into focused practice questions—or describe any subject like Maths directly without a file, with optional teacher hints.',
+      'Upload PDFs, slides, notes, or diagrams—or describe a topic like Maths—and practice with interactive questions, immediate feedback, and page citations.',
     emptyUploadCta: 'Upload study material',
     loadSampleCta: 'Try sample quiz (no key needed)',
     walkthroughHeading: 'How Lektio works',
-    step1Title: 'Upload material or describe a topic',
+    step1Title: 'Upload your notes',
     step1Desc:
-      'Drop lecture slides, textbook chapters, or notes—or describe a topic like Maths and add teacher hints.',
-    step2Title: 'Configure your quiz',
+      'Drop lecture slides, PDFs, or notes—or describe a topic like Maths without a file.',
+    step2Title: 'Generate your quiz',
     step2Desc:
-      'Choose question count, difficulty, practice or exam mode, and quiz language.',
-    step3Title: 'Answer & learn with citations',
+      'Pick question count, difficulty, and Practice or Exam mode for a tailored Gemini quiz.',
+    step3Title: 'Practice with feedback',
     step3Desc:
-      'Work through varied exercises with immediate explanations linked to your pages.',
+      'Answer varied questions with immediate explanations linked back to your pages.',
     aiNeedsTitle: 'What the AI needs',
     aiFormatsLabel: 'Supported file types',
     aiFormatsValue:
