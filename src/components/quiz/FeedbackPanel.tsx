@@ -1,7 +1,8 @@
 'use client';
 
-import { ArrowRight, BookOpen, Check, Circle, Minus, X } from 'lucide-react';
+import { ArrowRight, Check, Circle, Minus, X } from 'lucide-react';
 import { useI18n } from '@/components/AppProviders';
+import { SourceCitation } from '@/components/quiz/SourceCitation';
 import { interpolate } from '@/lib/i18n';
 import type { TranslationDictionary } from '@/lib/i18n/locales/en';
 import type {
@@ -16,6 +17,7 @@ interface FeedbackPanelProps {
   userAnswer: UserAnswer;
   result: GradingResult;
   language?: string;
+  fallbackExcerpt?: string | null;
   isLastQuestion: boolean;
   onNext: () => void;
 }
@@ -76,6 +78,7 @@ export function FeedbackPanel({
   question,
   userAnswer,
   result,
+  fallbackExcerpt,
   isLastQuestion,
   onNext,
 }: FeedbackPanelProps) {
@@ -90,12 +93,6 @@ export function FeedbackPanel({
           pct: Math.round(result.score * 100),
         })
       : t.quiz.feedback.incorrect;
-
-  const sourceParts = [
-    question.source.filename,
-    question.source.page ? `p. ${question.source.page}` : null,
-    question.source.section,
-  ].filter(Boolean);
 
   return (
     <section
@@ -231,27 +228,11 @@ export function FeedbackPanel({
         )}
       </div>
 
-      {sourceParts.length > 0 && (
-        <div className="mt-4 rounded-[6px] border border-border-subtle bg-surface px-3 py-2 text-xs text-ink-secondary">
-          <div className="flex flex-wrap items-center gap-2 font-mono">
-            <BookOpen className="h-3.5 w-3.5 text-accent-text" aria-hidden="true" />
-            <span className="font-medium text-ink">
-              {t.quiz.feedback.source}
-            </span>
-            <span>{sourceParts.join(', ')}</span>
-          </div>
-          {question.source.excerpt && (
-            <details className="mt-1.5">
-              <summary className="cursor-pointer font-sans text-xs font-medium text-accent-text hover:underline">
-                {t.quiz.feedback.viewExcerpt}
-              </summary>
-              <blockquote className="mt-1.5 border-l-2 border-border-strong pl-2.5 font-sans text-xs italic text-ink-secondary">
-                &ldquo;{question.source.excerpt}&rdquo;
-              </blockquote>
-            </details>
-          )}
-        </div>
-      )}
+      <SourceCitation
+        source={question.source}
+        fallbackExcerpt={fallbackExcerpt}
+        className="mt-4"
+      />
 
       <div className="mt-5 flex justify-end">
         <button

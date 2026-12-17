@@ -18,6 +18,8 @@ import { QuestionInput } from '@/components/quiz/QuestionInput';
 import { SourceModeBadge } from '@/components/StatusBadge';
 import { interpolate } from '@/lib/i18n';
 import { gradeDeterministicQuestion } from '@/lib/quiz/grading';
+import { findFallbackSourceExcerpt } from '@/lib/quiz/sources';
+import type { LearningCollection } from '@/lib/schemas/document';
 import type {
   GradingResult,
   QuizQuestion,
@@ -58,6 +60,7 @@ export default function QuizPlayerPage() {
   const { openFeedback } = useFeedbackDialog();
 
   const [quiz, setQuiz] = useState<QuizSession | null>(null);
+  const [collection, setCollection] = useState<LearningCollection | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
 
@@ -77,6 +80,10 @@ export default function QuizPlayerPage() {
         }
         setQuiz(found);
         document.title = `${found.title} | Lektio`;
+        void storageRepo
+          .getCollection(found.collectionId)
+          .then((col) => setCollection(col ?? null))
+          .catch(() => setCollection(null));
       })
       .finally(() => setLoading(false));
   }, [quizId]);
@@ -527,6 +534,10 @@ export default function QuizPlayerPage() {
             userAnswer={currentAnswer}
             result={currentResult}
             language={quiz.language}
+            fallbackExcerpt={findFallbackSourceExcerpt(
+              currentQuestion.source,
+              collection
+            )}
             isLastQuestion={isLast}
             onNext={() => goToIndex(quiz.currentIndex + 1)}
           />

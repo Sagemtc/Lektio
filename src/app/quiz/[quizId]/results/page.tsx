@@ -6,7 +6,6 @@ import { useEffect, useState } from 'react';
 import {
   AlertCircle,
   ArrowLeft,
-  BookOpen,
   Check,
   Flag,
   Loader2,
@@ -21,10 +20,13 @@ import {
   formatCorrectAnswerSummary,
   formatUserAnswerSummary,
 } from '@/components/quiz/FeedbackPanel';
+import { SourceCitation } from '@/components/quiz/SourceCitation';
 import { SiteFooter } from '@/components/SiteFooter';
 import { ResultBadge, SourceModeBadge } from '@/components/StatusBadge';
 import { interpolate } from '@/lib/i18n';
 import { createRetryMistakesSession, getMissedQuestions } from '@/lib/quiz/retry';
+import { findFallbackSourceExcerpt } from '@/lib/quiz/sources';
+import type { LearningCollection } from '@/lib/schemas/document';
 import type { QuizSession } from '@/lib/schemas/quiz';
 import { storageRepo } from '@/lib/storage/indexeddb';
 import { cn, formatDuration } from '@/lib/utils';
@@ -36,6 +38,7 @@ export default function QuizResultsPage() {
   const { openFeedback } = useFeedbackDialog();
 
   const [quiz, setQuiz] = useState<QuizSession | null>(null);
+  const [collection, setCollection] = useState<LearningCollection | null>(null);
   const [aiConfig, setAiConfig] = useState<AiAccountConfig | null>(null);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<'all' | 'review' | 'correct'>('all');
@@ -50,6 +53,10 @@ export default function QuizResultsPage() {
         setQuiz(found ?? null);
         if (found) {
           document.title = `${found.title} | Lektio`;
+          void storageRepo
+            .getCollection(found.collectionId)
+            .then((col) => setCollection(col ?? null))
+            .catch(() => setCollection(null));
         }
       })
       .finally(() => setLoading(false));
@@ -548,19 +555,16 @@ export default function QuizResultsPage() {
                     </p>
                   )}
 
-                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                    {sourceParts.length > 0 ? (
-                      <p className="flex items-center gap-1.5 font-mono text-xs text-ink-muted">
-                        <BookOpen
-                          className="h-3.5 w-3.5 text-accent-text"
-                          aria-hidden="true"
-                        />
-                        <span>{sourceParts.join(', ')}</span>
-                      </p>
-                    ) : (
-                      <span />
+                  <SourceCitation
+                    source={q.source}
+                    fallbackExcerpt={findFallbackSourceExcerpt(
+                      q.source,
+                      collection
                     )}
+                    className="mt-3 bg-canvas"
+                  />
 
+                  <div className="mt-3 flex justify-end">
                     <button
                       type="button"
                       onClick={() =>

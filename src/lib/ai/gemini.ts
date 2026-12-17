@@ -213,7 +213,7 @@ PEDAGOGICAL QUALITY RULES:
 12. For "short_answer": provide a concise model answer in "correctAnswer[0]", acceptable alternative phrasings in "acceptableAlternatives", 2-4 weighted criteria in "gradingCriteria" (weights summing to 1.0), and clear "partialCreditGuidance".
 13. For "matching": provide 3-5 distinct pairs in "matchingPairs" ({left, right}). Leave "options" and "correctAnswer" as [].
 14. For "ordering": provide 3-5 steps in the CORRECT chronological/logical sequence in "orderingItems". Leave "options" and "correctAnswer" as [].
-15. For EVERY question, include a clear "explanation", a helpful "misconceptionNote" (why a learner might get it wrong), and accurate "source" metadata matching the [SOURCE filename="..." page="..." section="..."] tags.`;
+15. For EVERY question, include a clear "explanation", a helpful "misconceptionNote" (why a learner might get it wrong), and accurate "source" metadata matching the [SOURCE filename="..." page="..." section="..."] tags. ALWAYS populate "source.excerpt" with a concise verbatim quote (1-3 sentences, max ~300 characters) copied directly from that [SOURCE] block that supports the correct answer.`;
 
 const TOPIC_GENERATION_SYSTEM_PROMPT = `You are an expert high-school and university-level instructional designer, STEM educator, and assessment author.
 Your task is to create high-quality, active-learning practice exercises and quiz questions for the subject described in <STUDY_TOPIC_DESCRIPTION> (without uploaded documents).
