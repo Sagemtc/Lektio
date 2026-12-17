@@ -164,11 +164,15 @@ export const en = {
     aiRequirementsPrefix: 'What the AI needs:',
     aiRequirementsReady:
       'Gemini is connected ({model}). Upload PDF, DOCX, PPTX, TXT, Markdown, or JPG/PNG files to generate questions.',
+    aiRequirementsReadyTopic:
+      'Gemini is connected ({model}). Describe your topic above to generate practice questions.',
     aiRequirementsMissing:
       'Connect your own Google AI Studio Gemini key so quizzes run on your personal quota (or use Demo Mode below).',
+    uploadDataNote:
+      'PDF, DOCX, PPTX, TXT & Markdown are parsed in server RAM only and saved locally in your browser. Images (JPG/PNG/WebP) are sent to Google Gemini on upload for text extraction. Extracted text is sent to Google Gemini only when generating or grading quizzes.',
     aiNoticePrefix: 'Private to your browser & AI notice:',
     aiNoticeBody:
-      'Files are parsed in memory only, never saved on the server or shared with classmates. Extracted excerpts are sent to Google Gemini only when generating or grading questions—always verify key facts against your notes. Details in our',
+      'Uploaded files are parsed in server RAM only and never saved on the server or shared with classmates. Images are transcribed via Google Gemini on upload; extracted text, topic descriptions, teacher notes, and written answers are sent to Google Gemini when generating or grading quizzes — always verify key facts against your notes. Details in our',
     privacyLink: 'Privacy Policy',
     termsLink: 'Terms of Use',
     sectionConfig: '2. Quiz configuration',
@@ -369,6 +373,9 @@ export const en = {
     unlock: 'Unlock',
     securityNote:
       'Your API key is encrypted inside an HttpOnly session cookie in your browser—never persisted to a database or shared with other visitors on this server.',
+    keyFieldNote:
+      'Verified directly with Google Gemini and stored only in an encrypted HttpOnly cookie in this browser (never in a server database). Lektio’s server decrypts it briefly in RAM only when forwarding your requests to Google Gemini.',
+    privacyDetailsLink: 'Privacy details',
     connectedSuccess: 'Your Google Gemini account is connected.',
     ownerSuccess: 'Signed in as Server Owner.',
     modelUpdated: 'Model updated to {model}.',
@@ -519,11 +526,12 @@ export const en = {
       s2Title: '2. Categories of Data Processed & Purposes',
       s2Items: [
         'Server & Access Logs (Hosting): When accessing the site, the web server / reverse proxy processes connection metadata (IP address, timestamp, requested URL, HTTP status, user agent) for operational stability, IT security, and abuse prevention.',
-        'Uploaded Study Materials (In-Memory Processing): Uploaded files (PDF, DOCX, PPTX, TXT, Markdown, images) are parsed strictly in server RAM and are not permanently stored on the server disk.',
-        'Local Study & Quiz Data (IndexedDB): Extracted sections, generated quizzes, your answers, and study progress are stored locally in your browser in IndexedDB.',
-        'AI Account Session (Cookie): When connecting your own Gemini API key or owner session, it is encrypted with AES-256-GCM inside a strictly necessary HttpOnly cookie (lektio_ai_session).',
+        'Uploaded Study Materials (In-Memory Parsing & Image OCR): Uploaded PDF, DOCX, PPTX, TXT, and Markdown files are parsed strictly in server RAM and never saved to server disk. Uploaded images (JPG, PNG, WebP) are sent from server RAM to Google Gemini during upload to transcribe text, diagrams, and formulas.',
+        'Local Study & Quiz Data (IndexedDB): Extracted document sections, topic descriptions, optional teacher notes, generated quizzes, your answers, and study progress are stored locally in your browser in IndexedDB.',
+        'AI Account Session (Cookie): When connecting your own Gemini API key, it is verified with Google Gemini and stored AES-256-GCM encrypted inside a strictly necessary HttpOnly cookie (lektio_ai_session) in your browser — never in a server database. Lektio’s server decrypts the key briefly in RAM only when forwarding your requests to Google Gemini.',
+        'Optional Owner Sign-In (Google OAuth): Only if enabled by the operator, server owner sign-in uses Google OAuth (accounts.google.com) and a short-lived CSRF protection cookie (lektio_oauth_state, 10 minutes).',
         'Fonts (Self-Hosted): IBM Plex Sans and IBM Plex Mono are bundled at build time; no runtime requests are sent to external Google Fonts servers.',
-        'Voluntary Feedback: If you submit a message via the Feedback form, only the category, message text, and optional question snippet are stored for the operator—without logging your IP address or uploaded files.',
+        'Voluntary Feedback: If you submit a message via the Feedback form, only the category, message text, and optional question snippet are stored on the server (data/feedback.jsonl) for the operator — without your IP address, uploaded files, or API key.',
       ],
       s3Title: '3. Legal Bases',
       s3Items: [
@@ -537,11 +545,12 @@ export const en = {
         'Uploaded files on server: Transient in RAM only during the request; no permanent server storage.',
         'Local study data (IndexedDB): Until deleted individually or cleared via the privacy controls.',
         'AI session cookie: Up to 30 days or until you click Disconnect.',
+        'Voluntary feedback: Stored on the server until reviewed and deleted by the operator.',
         'Server / proxy logs:',
       ],
       s5Title: '5. Google Gemini AI Processing & Third-Country Transfers',
       s5P1:
-        'To analyse your documents, transcribe uploaded images, generate questions, and grade short written answers, selected text excerpts or answers are transmitted via the official Gemini API to Google (for EEA users, typically Google Ireland Limited / Google LLC, USA).',
+        'To transcribe uploaded images, generate quiz questions from your document excerpts, topic descriptions, and optional teacher notes, and grade short written answers, those inputs are transmitted via the official Gemini API to Google (for EEA users, typically Google Ireland Limited / Google LLC, USA).',
       s5P2:
         'Important transparency notice: Whether and how long Google retains transmitted content, whether processing occurs outside the EEA (e.g. in the US), and whether content is used for model improvement depends on the API tier used (Free Tier vs. Paid Services), account location (EEA rules under the Gemini API Additional Terms of Service), and the contractual terms agreed by the operator or user (e.g. Google Cloud DPA / Standard Contractual Clauses / EU-US DPF). Do not upload sensitive or third-party personal data without verifying the applicable terms.',
       s5P3: 'When using Demo Mode, no documents are transmitted to Google.',

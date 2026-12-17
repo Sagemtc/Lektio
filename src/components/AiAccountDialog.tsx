@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
@@ -413,6 +414,7 @@ export function AiAccountDialog({
                 autoComplete="off"
                 spellCheck={false}
                 placeholder="AIzaSy..."
+                aria-describedby="gemini-api-key-note"
                 className="min-h-11 w-full rounded-[6px] border border-border-strong bg-surface py-2 pl-3 pr-11 font-mono text-sm text-ink"
               />
               <button
@@ -430,6 +432,26 @@ export function AiAccountDialog({
                   <Eye className="h-4 w-4" aria-hidden="true" />
                 )}
               </button>
+            </div>
+
+            <div
+              id="gemini-api-key-note"
+              className="flex items-start gap-2 rounded-[6px] bg-canvas px-3 py-2.5 text-[11px] leading-relaxed text-ink-secondary"
+            >
+              <ShieldCheck
+                className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent-text"
+                aria-hidden="true"
+              />
+              <span>
+                {t.aiDialog.keyFieldNote}{' '}
+                <Link
+                  href="/legal/datenschutz"
+                  onClick={() => dialogRef.current?.close()}
+                  className="font-medium text-accent-text underline"
+                >
+                  {t.aiDialog.privacyDetailsLink}
+                </Link>
+              </span>
             </div>
 
             {!isAiActive && (
@@ -522,14 +544,6 @@ export function AiAccountDialog({
               )}
             </div>
           )}
-
-          <div className="flex items-start gap-2 rounded-[6px] bg-canvas px-3 py-2.5 text-[11px] leading-relaxed text-ink-secondary">
-            <ShieldCheck
-              className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent-text"
-              aria-hidden="true"
-            />
-            <span>{t.aiDialog.securityNote}</span>
-          </div>
         </div>
       </div>
     </dialog>

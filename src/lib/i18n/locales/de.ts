@@ -167,11 +167,15 @@ export const de: TranslationDictionary = {
     aiRequirementsPrefix: 'Was die KI benötigt:',
     aiRequirementsReady:
       'Gemini ist verbunden ({model}). Lade PDF-, DOCX-, PPTX-, TXT-, Markdown- oder JPG/PNG-Dateien hoch, um Fragen zu generieren.',
+    aiRequirementsReadyTopic:
+      'Gemini ist verbunden ({model}). Beschreibe oben dein Thema, um Übungsfragen zu erstellen.',
     aiRequirementsMissing:
       'Verbinde deinen eigenen Google-AI-Studio-Schlüssel, damit Quizze über dein Kontingent laufen (oder nutze unten den Demo-Modus).',
+    uploadDataNote:
+      'PDF, DOCX, PPTX, TXT & Markdown werden nur im Server-RAM verarbeitet und lokal im Browser gespeichert. Bilder (JPG/PNG/WebP) werden beim Hochladen zur Texterkennung an Google Gemini gesendet. Extrahierter Text geht erst beim Erstellen oder Bewerten von Quizzen an Google Gemini.',
     aiNoticePrefix: 'Privat im Browser & KI-Hinweis:',
     aiNoticeBody:
-      'Dateien werden nur im Arbeitsspeicher verarbeitet, nicht am Server gespeichert und nicht mit anderen geteilt. Extrahierte Textauszüge werden nur beim Erstellen oder Bewerten von Fragen an Google Gemini gesendet — prüfe wichtige Fakten anhand deiner Unterlagen. Details in der',
+      'Hochgeladene Dateien werden nur im Server-RAM verarbeitet, nicht am Server gespeichert und nicht mit anderen geteilt. Bilder werden beim Hochladen über Google Gemini transkribiert; extrahierter Text, Themenbeschreibungen, Hinweise der Lehrkraft und Textantworten werden beim Erstellen oder Bewerten von Quizzen an Google Gemini gesendet – prüfe wichtige Fakten anhand deiner Unterlagen. Details in der',
     privacyLink: 'Datenschutzerklärung',
     termsLink: 'Nutzungsbedingungen',
     sectionConfig: '2. Quiz-Konfiguration',
@@ -374,6 +378,9 @@ export const de: TranslationDictionary = {
     unlock: 'Freischalten',
     securityNote:
       'Dein API-Schlüssel wird verschlüsselt in einem HttpOnly-Sitzungs-Cookie in deinem Browser gespeichert — niemals in einer Datenbank und nicht für andere Besucher sichtbar.',
+    keyFieldNote:
+      'Wird direkt bei Google Gemini geprüft und nur verschlüsselt in einem HttpOnly-Cookie in diesem Browser gespeichert (nie in einer Datenbank). Der Lektio-Server entschlüsselt den Schlüssel nur kurz im RAM, um deine Anfragen an Google Gemini weiterzuleiten.',
+    privacyDetailsLink: 'Datenschutz-Details',
     connectedSuccess: 'Dein Google-Gemini-Konto ist verbunden.',
     ownerSuccess: 'Als Server-Inhaber angemeldet.',
     modelUpdated: 'Modell auf {model} aktualisiert.',
@@ -526,11 +533,12 @@ export const de: TranslationDictionary = {
       s2Title: '2. Welche Daten verarbeitet werden & Zwecke',
       s2Items: [
         'Server- und Zugriffsprotokolle (Hosting): Beim Aufruf der Website verarbeitet der Webserver / Reverse-Proxy technisch bedingt Verbindungsdaten (IP-Adresse, Zeitstempel, URL, HTTP-Status, User-Agent) zur Sicherstellung des Betriebs und zur Missbrauchsabwehr.',
-        'Hochgeladene Lernmaterialien (RAM-Verarbeitung): Hochgeladene Dateien (PDF, DOCX, PPTX, TXT, Markdown, Bilder) werden ausschließlich im Arbeitsspeicher (RAM) ausgelesen und nicht dauerhaft am Server gespeichert.',
-        'Lokale Lern- und Quizdaten (IndexedDB): Extrahierte Abschnitte, generierte Quizze, Antworten und Lernfortschritte werden lokal im Browser in IndexedDB gespeichert.',
-        'KI-Account-Sitzung (Cookie): Ein verbundener Gemini-API-Schlüssel oder ein Inhaber-Login wird AES-256-GCM-verschlüsselt in einem technisch notwendigen HttpOnly-Cookie (lektio_ai_session) gespeichert.',
+        'Hochgeladene Lernmaterialien (RAM-Verarbeitung & Bild-OCR): Hochgeladene PDF-, DOCX-, PPTX-, TXT- und Markdown-Dateien werden ausschließlich im Server-RAM ausgelesen und nicht dauerhaft am Server gespeichert. Hochgeladene Bilder (JPG, PNG, WebP) werden beim Hochladen aus dem RAM zur Texterkennung an Google Gemini übermittelt.',
+        'Lokale Lern- und Quizdaten (IndexedDB): Extrahierte Dokumentabschnitte, Themenbeschreibungen, optionale Hinweise der Lehrkraft, generierte Quizze, Antworten und Lernfortschritte werden lokal im Browser in IndexedDB gespeichert.',
+        'KI-Account-Sitzung (Cookie): Ein verbundener Gemini-API-Schlüssel wird bei Google Gemini geprüft und AES-256-GCM-verschlüsselt in einem technisch notwendigen HttpOnly-Cookie (lektio_ai_session) in deinem Browser gespeichert – niemals in einer Server-Datenbank. Der Lektio-Server entschlüsselt ihn nur kurz im RAM, um deine Anfragen an Google Gemini weiterzuleiten.',
+        'Optionales Inhaber-Login (Google OAuth): Nur sofern vom Betreiber aktiviert, nutzt die Inhaber-Anmeldung Google OAuth (accounts.google.com) sowie ein kurzlebiges CSRF-Cookie (lektio_oauth_state, 10 Minuten).',
         'Schriftarten (Self-Hosting): IBM Plex Sans und IBM Plex Mono werden beim Build-Prozess lokal gebündelt; es findet zur Laufzeit keine Verbindung zu externen Google-Fonts-Servern statt.',
-        'Freiwilliges Feedback: Bei Nutzung des Feedback-Formulars werden ausschließlich Kategorie, Nachrichtentext und optional der gemeldete Fragetext für den Betreiber gespeichert — ohne IP-Adresse oder hochgeladene Dateien.',
+        'Freiwilliges Feedback: Bei Nutzung des Feedback-Formulars werden ausschließlich Kategorie, Nachrichtentext und optional der gemeldete Fragetext am Server (data/feedback.jsonl) für den Betreiber gespeichert – ohne IP-Adresse, hochgeladene Dateien oder API-Schlüssel.',
       ],
       s3Title: '3. Rechtsgrundlagen der Verarbeitung',
       s3Items: [
@@ -544,11 +552,12 @@ export const de: TranslationDictionary = {
         'Hochgeladene Dateien am Server: Nur flüchtig im Arbeitsspeicher während der Anfrage; keine dauerhafte Speicherung.',
         'Lokale Lerndaten (IndexedDB): Bis zur manuellen Löschung durch den Nutzer.',
         'KI-Sitzungs-Cookie: Maximal 30 Tage oder bis zur Abmeldung.',
+        'Freiwilliges Feedback: Gespeichert am Server, bis es vom Betreiber geprüft und gelöscht wird.',
         'Server-/Proxy-Logs:',
       ],
       s5Title: '5. Einsatz von Google Gemini (KI-Verarbeitung & Drittlandtransfer)',
       s5P1:
-        'Zur Analyse Ihrer Dokumente, Bildtranskription, Fragenerstellung und Bewertung von Textantworten werden ausgewählte Textabschnitte bzw. Antworten über die offizielle Gemini API an Google übermittelt (für Nutzer im EWR regelmäßig Google Ireland Limited / Google LLC, USA).',
+        'Zur Bildtranskription, Fragenerstellung aus Dokumentauszügen, Themenbeschreibungen und optionalen Hinweisen der Lehrkraft sowie zur Bewertung von Textantworten werden diese Eingaben über die offizielle Gemini API an Google übermittelt (für Nutzer im EWR regelmäßig Google Ireland Limited / Google LLC, USA).',
       s5P2:
         'Wichtiger Transparenzhinweis: Ob und wie lange Google übermittelte Inhalte speichert, ob eine Verarbeitung außerhalb des EWR (insbesondere in den USA) erfolgt und ob Inhalte zur Modellverbesserung verwendet werden, richtet sich nach dem verwendeten API-Tarif (Free Tier vs. Paid Services), dem Kontostandort (EWR-Regeln in den Gemini API Additional Terms of Service) sowie den abgeschlossenen Vertragsbedingungen (z. B. Google Cloud DPA / Standardvertragsklauseln / EU-US DPF). Laden Sie ohne entsprechende Prüfung keine hochsensiblen oder personenbezogenen Dokumente Dritter hoch.',
       s5P3: 'Im Demo-Modus werden keine Dokumente an Google übermittelt.',

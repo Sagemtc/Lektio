@@ -540,6 +540,22 @@ function NewSessionContent() {
                       />
                     </div>
                   )}
+
+                  <div className="mx-auto mt-4 flex max-w-xl items-start gap-2 rounded-[6px] border border-border-subtle bg-surface px-3 py-2.5 text-left text-[11px] leading-relaxed text-ink-secondary">
+                    <Lock
+                      className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent-text"
+                      aria-hidden="true"
+                    />
+                    <span>
+                      {t.newSession.uploadDataNote}{' '}
+                      <Link
+                        href="/legal/datenschutz"
+                        className="font-medium text-accent-text underline"
+                      >
+                        {t.newSession.privacyLink}
+                      </Link>
+                    </span>
+                  </div>
                 </div>
 
                 {uploadErrors.length > 0 && (
@@ -753,9 +769,14 @@ function NewSessionContent() {
                       {t.newSession.aiRequirementsPrefix}
                     </strong>{' '}
                     {aiConfig?.aiConfigured
-                      ? interpolate(t.newSession.aiRequirementsReady, {
-                          model: aiConfig.model,
-                        })
+                      ? interpolate(
+                          isTopicMode
+                            ? t.newSession.aiRequirementsReadyTopic
+                            : t.newSession.aiRequirementsReady,
+                          {
+                            model: aiConfig.model,
+                          }
+                        )
                       : t.newSession.aiRequirementsMissing}
                   </span>
                 </div>
