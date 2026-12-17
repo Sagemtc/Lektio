@@ -106,6 +106,7 @@ export const en = {
     scoreLabel: 'Score',
     inProgressLabel: 'In progress',
     viewResults: 'View results',
+    retryMistakes: 'Retry mistakes ({count})',
     continueLabel: 'Continue',
     deleteDialogTitle: 'Delete learning collection?',
     deleteDialogDesc:
@@ -296,6 +297,8 @@ export const en = {
     weakTopics: 'Topics needing more practice',
     weakTopicsEmpty: 'Strong performance across all tested topics.',
     retryIncorrect: 'Retry incorrect questions ({count})',
+    retryQuizTitle: '{title} — Mistakes Review',
+    weakQuizTitle: '{title} — Weak Topics Practice',
     generatingTargeted: 'Generating targeted quiz…',
     generateWeakQuiz: 'Generate quiz on weak topics',
     generateFollowUpQuiz: 'Generate follow-up quiz',

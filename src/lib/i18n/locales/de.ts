@@ -108,6 +108,7 @@ export const de: TranslationDictionary = {
     scoreLabel: 'Ergebnis',
     inProgressLabel: 'Laufend',
     viewResults: 'Ergebnisse ansehen',
+    retryMistakes: 'Fehler wiederholen ({count})',
     continueLabel: 'Fortsetzen',
     deleteDialogTitle: 'Lernsammlung löschen?',
     deleteDialogDesc:
@@ -301,6 +302,8 @@ export const de: TranslationDictionary = {
     weakTopics: 'Themen mit Übungsbedarf',
     weakTopicsEmpty: 'Starke Leistung in allen getesteten Themen.',
     retryIncorrect: 'Falsche Fragen wiederholen ({count})',
+    retryQuizTitle: '{title} – Fehler-Wiederholung',
+    weakQuizTitle: '{title} – Schwache Themen',
     generatingTargeted: 'Gezieltes Quiz wird erstellt…',
     generateWeakQuiz: 'Quiz zu schwachen Themen erstellen',
     generateFollowUpQuiz: 'Vertiefendes Quiz erstellen',

@@ -28,6 +28,7 @@ import {
   createDemoQuizSession,
 } from '@/lib/demo/sample-data';
 import { interpolate } from '@/lib/i18n';
+import { createRetryMistakesSession, getMissedQuestions } from '@/lib/quiz/retry';
 import type { LearningCollection } from '@/lib/schemas/document';
 import type { QuizSession } from '@/lib/schemas/quiz';
 import { storageRepo } from '@/lib/storage/indexeddb';
@@ -103,6 +104,16 @@ export default function DashboardPage() {
     await storageRepo.deleteCollection(deleteTarget.id);
     setDeleteTarget(null);
     await loadData();
+  };
+
+  const handleRetryQuizMistakes = async (quiz: QuizSession) => {
+    const retryQuiz = createRetryMistakesSession(
+      quiz,
+      interpolate(t.results.retryQuizTitle, { title: quiz.collectionTitle })
+    );
+    if (!retryQuiz) return;
+    await storageRepo.saveQuiz(retryQuiz);
+    router.push(`/quiz/${retryQuiz.id}`);
   };
 
   const inProgressQuiz = quizzes.find((q) => q.status === 'in_progress');
@@ -618,6 +629,11 @@ export default function DashboardPage() {
                             )
                           : 0;
 
+                      const missedCount =
+                        quiz.status === 'completed'
+                          ? getMissedQuestions(quiz).length
+                          : 0;
+
                       return (
                         <div
                           key={quiz.id}
@@ -651,21 +667,38 @@ export default function DashboardPage() {
                             </p>
                           </div>
 
-                          <Link
-                            href={
-                              quiz.status === 'completed'
-                                ? `/quiz/${quiz.id}/results`
-                                : `/quiz/${quiz.id}`
-                            }
-                            className="inline-flex min-h-9 shrink-0 items-center gap-1.5 text-sm font-medium text-accent-text hover:underline"
-                          >
-                            <span>
-                              {quiz.status === 'completed'
-                                ? t.dashboard.viewResults
-                                : t.dashboard.continueLabel}
-                            </span>
-                            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                          </Link>
+                          <div className="flex shrink-0 flex-wrap items-center gap-3">
+                            {missedCount > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => void handleRetryQuizMistakes(quiz)}
+                                className="inline-flex min-h-9 items-center gap-1.5 rounded-[5px] border border-border-strong bg-surface px-2.5 py-1 text-xs font-medium text-ink transition-colors hover:bg-subtle"
+                              >
+                                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                                <span>
+                                  {interpolate(t.dashboard.retryMistakes, {
+                                    count: missedCount,
+                                  })}
+                                </span>
+                              </button>
+                            )}
+
+                            <Link
+                              href={
+                                quiz.status === 'completed'
+                                  ? `/quiz/${quiz.id}/results`
+                                  : `/quiz/${quiz.id}`
+                              }
+                              className="inline-flex min-h-9 shrink-0 items-center gap-1.5 text-sm font-medium text-accent-text hover:underline"
+                            >
+                              <span>
+                                {quiz.status === 'completed'
+                                  ? t.dashboard.viewResults
+                                  : t.dashboard.continueLabel}
+                              </span>
+                              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                            </Link>
+                          </div>
                         </div>
                       );
                     })}

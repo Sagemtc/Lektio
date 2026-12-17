@@ -24,6 +24,7 @@ import {
 import { SiteFooter } from '@/components/SiteFooter';
 import { ResultBadge, SourceModeBadge } from '@/components/StatusBadge';
 import { interpolate } from '@/lib/i18n';
+import { createRetryMistakesSession, getMissedQuestions } from '@/lib/quiz/retry';
 import type { QuizSession } from '@/lib/schemas/quiz';
 import { storageRepo } from '@/lib/storage/indexeddb';
 import { cn, formatDuration } from '@/lib/utils';
@@ -115,34 +116,14 @@ export default function QuizResultsPage() {
   const strongTopics = topicBreakdown.filter((item) => item.accuracy >= 75);
   const weakTopics = topicBreakdown.filter((item) => item.accuracy < 75);
 
-  const missedQuestions = quiz.questions.filter(
-    (q) => quiz.results[q.id]?.status !== 'correct'
-  );
+  const missedQuestions = getMissedQuestions(quiz);
 
   const handleRetryIncorrect = async () => {
-    if (missedQuestions.length === 0) return;
-    const now = new Date().toISOString();
-    const retryQuiz: QuizSession = {
-      id: crypto.randomUUID(),
-      collectionId: quiz.collectionId,
-      collectionTitle: quiz.collectionTitle,
-      title: `${quiz.collectionTitle} — Incorrect Review`,
-      createdAt: now,
-      updatedAt: now,
-      status: 'in_progress',
-      mode: 'practice',
-      language: quiz.language,
-      difficulty: quiz.difficulty,
-      generatedBy: quiz.generatedBy,
-      model: quiz.model,
-      sourceDocumentIds: quiz.sourceDocumentIds,
-      focusTopics: weakTopics.map((item) => item.topic),
-      questions: missedQuestions,
-      currentIndex: 0,
-      answers: {},
-      results: {},
-      elapsedSeconds: 0,
-    };
+    const retryQuiz = createRetryMistakesSession(
+      quiz,
+      interpolate(t.results.retryQuizTitle, { title: quiz.collectionTitle })
+    );
+    if (!retryQuiz) return;
     await storageRepo.saveQuiz(retryQuiz);
     router.push(`/quiz/${retryQuiz.id}`);
   };
@@ -206,7 +187,7 @@ export default function QuizResultsPage() {
         id: crypto.randomUUID(),
         collectionId: collection.id,
         collectionTitle: collection.title,
-        title: `${collection.title} — Weak Topics Practice`,
+        title: interpolate(t.results.weakQuizTitle, { title: collection.title }),
         createdAt: now,
         updatedAt: now,
         status: 'in_progress',
