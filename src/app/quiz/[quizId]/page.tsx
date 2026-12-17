@@ -12,8 +12,7 @@ import {
   Info,
   Loader2,
 } from 'lucide-react';
-import { useI18n } from '@/components/AppProviders';
-import { FeedbackDialog } from '@/components/FeedbackDialog';
+import { useFeedbackDialog, useI18n } from '@/components/AppProviders';
 import { FeedbackPanel } from '@/components/quiz/FeedbackPanel';
 import { QuestionInput } from '@/components/quiz/QuestionInput';
 import { SourceModeBadge } from '@/components/StatusBadge';
@@ -56,6 +55,7 @@ export default function QuizPlayerPage() {
   const { quizId } = useParams<{ quizId: string }>();
   const router = useRouter();
   const { t } = useI18n();
+  const { openFeedback } = useFeedbackDialog();
 
   const [quiz, setQuiz] = useState<QuizSession | null>(null);
   const [loading, setLoading] = useState(true);
@@ -64,7 +64,6 @@ export default function QuizPlayerPage() {
   const [isChecking, setIsChecking] = useState(false);
   const [isFinishingExam, setIsFinishingExam] = useState(false);
   const [gradeError, setGradeError] = useState<string | null>(null);
-  const [feedbackOpen, setFeedbackOpen] = useState(false);
   const questionHeadingRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
@@ -539,7 +538,26 @@ export default function QuizPlayerPage() {
           </span>
           <button
             type="button"
-            onClick={() => setFeedbackOpen(true)}
+            onClick={() =>
+              openFeedback({
+                initialCategory: 'confusing_question',
+                questionContext: {
+                  quizTitle: quiz.title,
+                  questionText: currentQuestion.question,
+                  questionType: currentQuestion.type,
+                  sourceLabel:
+                    [
+                      currentQuestion.source.filename,
+                      currentQuestion.source.page
+                        ? `p. ${currentQuestion.source.page}`
+                        : null,
+                      currentQuestion.source.section,
+                    ]
+                      .filter(Boolean)
+                      .join(', ') || undefined,
+                },
+              })
+            }
             className="inline-flex shrink-0 items-center gap-1.5 font-medium text-ink-secondary transition-colors hover:text-accent-text hover:underline"
           >
             <Flag className="h-3.5 w-3.5" aria-hidden="true" />
@@ -547,26 +565,6 @@ export default function QuizPlayerPage() {
           </button>
         </div>
       </main>
-
-      <FeedbackDialog
-        open={feedbackOpen}
-        onClose={() => setFeedbackOpen(false)}
-        initialCategory="confusing_question"
-        questionContext={{
-          quizTitle: quiz.title,
-          questionText: currentQuestion.question,
-          questionType: currentQuestion.type,
-          sourceLabel: [
-            currentQuestion.source.filename,
-            currentQuestion.source.page
-              ? `p. ${currentQuestion.source.page}`
-              : null,
-            currentQuestion.source.section,
-          ]
-            .filter(Boolean)
-            .join(', '),
-        }}
-      />
     </div>
   );
 }

@@ -121,12 +121,12 @@ export function FeedbackDialog({
               aria-hidden="true"
             />
             <div>
-              <h1
+              <h2
                 id="feedback-dialog-title"
                 className="text-lg font-semibold text-ink"
               >
                 {t.feedback.dialogTitle}
-              </h1>
+              </h2>
               <p className="mt-0.5 text-xs text-ink-secondary">
                 {t.feedback.dialogSubtitle}
               </p>

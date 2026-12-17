@@ -1,10 +1,13 @@
 'use client';
 
+import { FeedbackDialog } from '@/components/FeedbackDialog';
+import type { FeedbackCategory, FeedbackContext } from '@/lib/schemas/api';
 import {
   createContext,
   useCallback,
   useContext,
   useEffect,
+  useState,
   useSyncExternalStore,
 } from 'react';
 import { DICTIONARIES } from '@/lib/i18n';
@@ -40,8 +43,20 @@ interface I18nContextValue {
   t: TranslationDictionary;
 }
 
+interface FeedbackDialogOptions {
+  initialCategory?: FeedbackCategory;
+  questionContext?: FeedbackContext;
+}
+
+interface FeedbackDialogContextValue {
+  openFeedback: (options?: FeedbackDialogOptions) => void;
+}
+
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 const I18nContext = createContext<I18nContextValue | null>(null);
+const FeedbackDialogContext = createContext<FeedbackDialogContextValue | null>(
+  null
+);
 
 const PREF_EVENT = 'lektio:prefs-change';
 
@@ -121,6 +136,23 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
   const resolvedTheme = resolveTheme(theme, systemDark);
   const t = DICTIONARIES[locale];
 
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [feedbackCategory, setFeedbackCategory] =
+    useState<FeedbackCategory>('improvement');
+  const [feedbackContext, setFeedbackContext] = useState<
+    FeedbackContext | undefined
+  >(undefined);
+
+  const openFeedback = useCallback((options?: FeedbackDialogOptions) => {
+    setFeedbackCategory(options?.initialCategory ?? 'improvement');
+    setFeedbackContext(options?.questionContext);
+    setFeedbackOpen(true);
+  }, []);
+
+  const closeFeedback = useCallback(() => {
+    setFeedbackOpen(false);
+  }, []);
+
   return (
     <ThemeContext.Provider
       value={{ theme, resolvedTheme, systemDark, setTheme }}
@@ -134,7 +166,15 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
           t,
         }}
       >
-        {children}
+        <FeedbackDialogContext.Provider value={{ openFeedback }}>
+          {children}
+          <FeedbackDialog
+            open={feedbackOpen}
+            onClose={closeFeedback}
+            initialCategory={feedbackCategory}
+            questionContext={feedbackContext}
+          />
+        </FeedbackDialogContext.Provider>
       </I18nContext.Provider>
     </ThemeContext.Provider>
   );
@@ -152,6 +192,14 @@ export function useI18n(): I18nContextValue {
   const ctx = useContext(I18nContext);
   if (!ctx) {
     throw new Error('useI18n must be used inside AppProviders');
+  }
+  return ctx;
+}
+
+export function useFeedbackDialog(): FeedbackDialogContextValue {
+  const ctx = useContext(FeedbackDialogContext);
+  if (!ctx) {
+    throw new Error('useFeedbackDialog must be used inside AppProviders');
   }
   return ctx;
 }

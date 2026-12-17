@@ -19,9 +19,8 @@ import {
 } from 'lucide-react';
 import { AppHeader } from '@/components/AppHeader';
 import type { AiAccountConfig } from '@/components/AiAccountDialog';
-import { useI18n } from '@/components/AppProviders';
+import { useFeedbackDialog, useI18n } from '@/components/AppProviders';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
-import { FeedbackDialog } from '@/components/FeedbackDialog';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SourceModeBadge } from '@/components/StatusBadge';
 import {
@@ -38,6 +37,7 @@ import { formatDuration } from '@/lib/utils';
 export default function DashboardPage() {
   const router = useRouter();
   const { t } = useI18n();
+  const { openFeedback } = useFeedbackDialog();
   const [collections, setCollections] = useState<LearningCollection[]>([]);
   const [quizzes, setQuizzes] = useState<QuizSession[]>([]);
   const [stats, setStats] = useState<DashboardStats | null>(null);
@@ -48,7 +48,6 @@ export default function DashboardPage() {
   const [deleteTarget, setDeleteTarget] = useState<LearningCollection | null>(
     null
   );
-  const [feedbackOpen, setFeedbackOpen] = useState(false);
 
   const loadData = async () => {
     try {
@@ -447,7 +446,9 @@ export default function DashboardPage() {
                   <span>{t.dashboard.feedbackPrompt}</span>
                   <button
                     type="button"
-                    onClick={() => setFeedbackOpen(true)}
+                    onClick={() =>
+                      openFeedback({ initialCategory: 'improvement' })
+                    }
                     className="inline-flex items-center gap-1.5 font-medium text-accent-text hover:underline"
                   >
                     <MessageSquarePlus className="h-3.5 w-3.5" aria-hidden="true" />
@@ -690,12 +691,6 @@ export default function DashboardPage() {
         cancelLabel={t.common.cancel}
         onConfirm={handleDeleteCollection}
         onCancel={() => setDeleteTarget(null)}
-      />
-
-      <FeedbackDialog
-        open={feedbackOpen}
-        onClose={() => setFeedbackOpen(false)}
-        initialCategory="improvement"
       />
 
       <SiteFooter />

@@ -16,8 +16,7 @@ import {
 } from 'lucide-react';
 import type { AiAccountConfig } from '@/components/AiAccountDialog';
 import { AppHeader } from '@/components/AppHeader';
-import { useI18n } from '@/components/AppProviders';
-import { FeedbackDialog } from '@/components/FeedbackDialog';
+import { useFeedbackDialog, useI18n } from '@/components/AppProviders';
 import {
   formatCorrectAnswerSummary,
   formatUserAnswerSummary,
@@ -25,7 +24,6 @@ import {
 import { SiteFooter } from '@/components/SiteFooter';
 import { ResultBadge, SourceModeBadge } from '@/components/StatusBadge';
 import { interpolate } from '@/lib/i18n';
-import type { FeedbackContext } from '@/lib/schemas/api';
 import type { QuizSession } from '@/lib/schemas/quiz';
 import { storageRepo } from '@/lib/storage/indexeddb';
 import { cn, formatDuration } from '@/lib/utils';
@@ -34,6 +32,7 @@ export default function QuizResultsPage() {
   const { quizId } = useParams<{ quizId: string }>();
   const router = useRouter();
   const { t } = useI18n();
+  const { openFeedback } = useFeedbackDialog();
 
   const [quiz, setQuiz] = useState<QuizSession | null>(null);
   const [aiConfig, setAiConfig] = useState<AiAccountConfig | null>(null);
@@ -41,8 +40,6 @@ export default function QuizResultsPage() {
   const [filter, setFilter] = useState<'all' | 'review' | 'correct'>('all');
   const [isGeneratingWeak, setIsGeneratingWeak] = useState(false);
   const [weakError, setWeakError] = useState<string | null>(null);
-  const [reportedQuestion, setReportedQuestion] =
-    useState<FeedbackContext | null>(null);
 
   useEffect(() => {
     if (!quizId) return;
@@ -586,11 +583,14 @@ export default function QuizResultsPage() {
                     <button
                       type="button"
                       onClick={() =>
-                        setReportedQuestion({
-                          quizTitle: quiz.title,
-                          questionText: q.question,
-                          questionType: q.type,
-                          sourceLabel: sourceParts.join(', ') || undefined,
+                        openFeedback({
+                          initialCategory: 'confusing_question',
+                          questionContext: {
+                            quizTitle: quiz.title,
+                            questionText: q.question,
+                            questionType: q.type,
+                            sourceLabel: sourceParts.join(', ') || undefined,
+                          },
                         })
                       }
                       className="inline-flex items-center gap-1 text-xs font-medium text-ink-secondary transition-colors hover:text-accent-text hover:underline"
@@ -609,13 +609,6 @@ export default function QuizResultsPage() {
           <p className="mt-6 text-xs text-ink-muted">{t.results.aiNote}</p>
         )}
       </main>
-
-      <FeedbackDialog
-        open={Boolean(reportedQuestion)}
-        onClose={() => setReportedQuestion(null)}
-        initialCategory="confusing_question"
-        questionContext={reportedQuestion ?? undefined}
-      />
 
       <SiteFooter />
     </div>

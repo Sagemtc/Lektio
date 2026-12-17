@@ -16,8 +16,7 @@ import {
 } from 'lucide-react';
 import type { AiAccountConfig } from '@/components/AiAccountDialog';
 import { AppHeader } from '@/components/AppHeader';
-import { useI18n, useTheme } from '@/components/AppProviders';
-import { FeedbackDialog } from '@/components/FeedbackDialog';
+import { useFeedbackDialog, useI18n, useTheme } from '@/components/AppProviders';
 import { PrivacyDataControls } from '@/components/PrivacyDataControls';
 import { SiteFooter } from '@/components/SiteFooter';
 import type { Locale, QuizLanguagePreference } from '@/lib/i18n/types';
@@ -37,7 +36,7 @@ export default function SettingsPage() {
 
   const [aiConfig, setAiConfig] = useState<AiAccountConfig | null>(null);
   const [aiDialogOpen, setAiDialogOpen] = useState(false);
-  const [feedbackDialogOpen, setFeedbackDialogOpen] = useState(false);
+  const { openFeedback } = useFeedbackDialog();
   const [feedbackEntries, setFeedbackEntries] = useState<
     StoredFeedbackEntry[] | null
   >(null);
@@ -383,7 +382,9 @@ export default function SettingsPage() {
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setFeedbackDialogOpen(true)}
+                  onClick={() =>
+                    openFeedback({ initialCategory: 'improvement' })
+                  }
                   className="inline-flex min-h-10 items-center gap-1.5 rounded-[6px] border border-accent-border bg-accent-soft px-3.5 py-2 text-sm font-medium text-accent-text transition-colors hover:bg-accent-soft-hover"
                 >
                   <MessageSquarePlus className="h-4 w-4" aria-hidden="true" />
@@ -450,12 +451,6 @@ export default function SettingsPage() {
           </section>
         </div>
       </main>
-
-      <FeedbackDialog
-        open={feedbackDialogOpen}
-        onClose={() => setFeedbackDialogOpen(false)}
-        initialCategory="improvement"
-      />
 
       <SiteFooter />
     </div>

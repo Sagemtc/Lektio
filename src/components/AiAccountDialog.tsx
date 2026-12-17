@@ -239,12 +239,12 @@ export function AiAccountDialog({
       <div className="p-5 sm:p-6">
         <div className="flex items-start justify-between gap-3 border-b border-border-subtle pb-4">
           <div>
-            <h1
+            <h2
               id="ai-account-dialog-title"
               className="text-lg font-semibold text-ink"
             >
               {t.aiDialog.title}
-            </h1>
+            </h2>
             <p className="mt-0.5 text-xs text-ink-secondary">
               {t.aiDialog.subtitle}
             </p>

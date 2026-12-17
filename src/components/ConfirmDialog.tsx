@@ -57,12 +57,12 @@ export function ConfirmDialog({
       onClose={handleClose}
     >
       <div className="p-6">
-        <h1
+        <h2
           id="confirm-dialog-title"
           className="text-lg font-semibold text-ink"
         >
           {title}
-        </h1>
+        </h2>
         <p
           id="confirm-dialog-desc"
           className="mt-2 text-sm leading-relaxed text-ink-secondary"
