@@ -435,11 +435,32 @@ export const de: TranslationDictionary = {
   },
   privacyControls: {
     heading: 'Lokale Daten verwalten (Auskunft, Datenübertragbarkeit & Löschung)',
-    desc: 'Deine Lernmaterialien und Quiz-Ergebnisse werden ausschließlich lokal in deinem Browser (IndexedDB) gespeichert. Du kannst diese Daten jederzeit im JSON-Format exportieren (Art. 20 DSGVO) oder vollständig löschen (Art. 17 DSGVO).',
+    desc: 'Deine Lernmaterialien und Quiz-Ergebnisse werden ausschließlich lokal in deinem Browser (IndexedDB) gespeichert. Du kannst diese Daten jederzeit im JSON-Format exportieren (Art. 20 DSGVO), aus einem Backup wiederherstellen oder vollständig löschen (Art. 17 DSGVO).',
     exportButton: 'Lerndaten exportieren (JSON)',
+    importButton: 'Backup importieren (JSON)',
     deleteAllButton: 'Alle lokalen Daten löschen',
     exportSuccess:
       'Datenexport erstellt ({collections} Sammlungen, {quizzes} Quiz-Sitzungen).',
+    importPreviewTitle: 'Bereit zum Importieren: „{filename}“',
+    importPreviewCounts:
+      'Enthält {collections} Sammlung(en) und {quizzes} Quiz-Sitzung(en).',
+    importConflictWarning:
+      '{collections} Sammlung(en) und {quizzes} Quiz-Sitzung(en) existieren bereits in diesem Browser.',
+    importStrategyLabel: 'Wie sollen vorhandene Einträge behandelt werden?',
+    importStrategySkip: 'Vorhandene überspringen (Standard – nur neue hinzufügen)',
+    importStrategyCopy: 'Beide behalten (Duplikate als Kopie importieren)',
+    importStrategyReplace: 'Übereinstimmende Einträge durch Backup ersetzen',
+    importConfirmButton: 'Backup importieren',
+    importSuccess:
+      'Import abgeschlossen: {addedCols} Sammlung(en) und {addedQuizzes} Quiz(ze) hinzugefügt, {replaced} ersetzt, {skipped} übersprungen.',
+    importErrorTooLarge:
+      'Die Backup-Datei ist zu groß (maximal 25 MB).',
+    importErrorInvalidJson:
+      'Diese Datei enthält kein gültiges JSON. Vorhandene Browserdaten wurden nicht verändert.',
+    importErrorUnsupportedVersion:
+      'Nicht unterstützte Backup-Version. Vorhandene Browserdaten wurden nicht verändert.',
+    importErrorInvalidSchema:
+      'Diese Datei entspricht nicht dem Lektio-Backup-Format. Vorhandene Browserdaten wurden nicht verändert.',
     deleteSuccess:
       'Alle lokal im Browser gespeicherten Lernsammlungen, Quiz-Verläufe, Einstellungen und die KI-Sitzung wurden gelöscht.',
     importantTitle: 'Wichtiger Hinweis:',

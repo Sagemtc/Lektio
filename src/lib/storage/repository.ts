@@ -1,5 +1,6 @@
 import type { LearningCollection } from '@/lib/schemas/document';
 import type { QuizSession } from '@/lib/schemas/quiz';
+import type { ImportConflictStrategy, ValidatedBackup } from './backup';
 
 export interface TopicStat {
   topic: string;
@@ -26,6 +27,15 @@ export interface LektioDataExport {
   quizzes: Array<QuizSession & { aiGenerated: boolean }>;
 }
 
+export interface ImportSummary {
+  collectionsAdded: number;
+  collectionsReplaced: number;
+  collectionsSkipped: number;
+  quizzesAdded: number;
+  quizzesReplaced: number;
+  quizzesSkipped: number;
+}
+
 export interface StorageRepository {
   listCollections(): Promise<LearningCollection[]>;
   getCollection(id: string): Promise<LearningCollection | undefined>;
@@ -40,5 +50,9 @@ export interface StorageRepository {
 
   getDashboardStats(): Promise<DashboardStats>;
   exportAllData(): Promise<LektioDataExport>;
+  importData(
+    payload: ValidatedBackup,
+    strategy: ImportConflictStrategy
+  ): Promise<ImportSummary>;
   clearAllData(): Promise<void>;
 }

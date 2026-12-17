@@ -1,8 +1,14 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import type { LearningCollection } from '@/lib/schemas/document';
 import type { QuizSession } from '@/lib/schemas/quiz';
+import {
+  buildImportOperations,
+  type ImportConflictStrategy,
+  type ValidatedBackup,
+} from './backup';
 import type {
   DashboardStats,
+  ImportSummary,
   LektioDataExport,
   StorageRepository,
   TopicStat,
@@ -180,6 +186,46 @@ class IndexedDBRepository implements StorageRepository {
         ...q,
         aiGenerated: q.generatedBy === 'gemini',
       })),
+    };
+  }
+
+  async importData(
+    payload: ValidatedBackup,
+    strategy: ImportConflictStrategy
+  ): Promise<ImportSummary> {
+    const db = await getDb();
+    const tx = db.transaction(['collections', 'quizzes'], 'readwrite');
+    const [existingColKeys, existingQuizKeys] = await Promise.all([
+      tx.objectStore('collections').getAllKeys(),
+      tx.objectStore('quizzes').getAllKeys(),
+    ]);
+
+    const ops = buildImportOperations(
+      payload,
+      new Set(existingColKeys.map(String)),
+      new Set(existingQuizKeys.map(String)),
+      strategy
+    );
+
+    const colStore = tx.objectStore('collections');
+    for (const col of ops.collectionsToPut) {
+      await colStore.put(col);
+    }
+
+    const quizStore = tx.objectStore('quizzes');
+    for (const quiz of ops.quizzesToPut) {
+      await quizStore.put(quiz);
+    }
+
+    await tx.done;
+
+    return {
+      collectionsAdded: ops.collectionsAdded,
+      collectionsReplaced: ops.collectionsReplaced,
+      collectionsSkipped: ops.collectionsSkipped,
+      quizzesAdded: ops.quizzesAdded,
+      quizzesReplaced: ops.quizzesReplaced,
+      quizzesSkipped: ops.quizzesSkipped,
     };
   }
 

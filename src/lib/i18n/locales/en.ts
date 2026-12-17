@@ -428,11 +428,32 @@ export const en = {
   },
   privacyControls: {
     heading: 'Manage local data (Access, Portability & Erasure)',
-    desc: 'Your study materials and quiz results are stored exclusively in your browser (IndexedDB). You can export this data in JSON format (Art. 20 GDPR) or delete it completely (Art. 17 GDPR).',
+    desc: 'Your study materials and quiz results are stored exclusively in your browser (IndexedDB). You can export this data in JSON format (Art. 20 GDPR), restore from a backup file, or delete it completely (Art. 17 GDPR).',
     exportButton: 'Export learning data (JSON)',
+    importButton: 'Import backup (JSON)',
     deleteAllButton: 'Delete all local data',
     exportSuccess:
       'Data export created ({collections} collections, {quizzes} quiz sessions).',
+    importPreviewTitle: 'Ready to import "{filename}"',
+    importPreviewCounts:
+      'Contains {collections} collection(s) and {quizzes} quiz session(s).',
+    importConflictWarning:
+      '{collections} collection(s) and {quizzes} quiz session(s) already exist in this browser.',
+    importStrategyLabel: 'How should existing items be handled?',
+    importStrategySkip: 'Skip existing items (safe default — only add new items)',
+    importStrategyCopy: 'Keep both (import duplicates as copies)',
+    importStrategyReplace: 'Replace matching items with backup version',
+    importConfirmButton: 'Import backup',
+    importSuccess:
+      'Import complete: {addedCols} collection(s) and {addedQuizzes} quiz(zes) added, {replaced} replaced, {skipped} skipped.',
+    importErrorTooLarge:
+      'Backup file is too large (maximum 25 MB).',
+    importErrorInvalidJson:
+      'This file is not valid JSON. Existing browser data was not changed.',
+    importErrorUnsupportedVersion:
+      'Unsupported backup format version. Existing browser data was not changed.',
+    importErrorInvalidSchema:
+      'This file does not match the Lektio backup format. Existing browser data was not changed.',
     deleteSuccess:
       'All locally stored collections, quiz histories, preferences, and the active AI session have been deleted.',
     importantTitle: 'Important notice:',
