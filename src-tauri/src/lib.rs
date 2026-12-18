@@ -1,13 +1,20 @@
+pub mod ai;
 pub mod commands;
 pub mod db;
 pub mod error;
 pub mod models;
+pub mod secrets;
 
+use std::sync::Arc;
 use tauri::Manager;
+use ai::client::GeminiClient;
 use db::Database;
+use secrets::{OsKeyringStore, SecretStore};
 
 pub struct AppState {
     pub db: Database,
+    pub secrets: Arc<dyn SecretStore>,
+    pub gemini: GeminiClient,
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -23,7 +30,11 @@ pub fn run() {
             let db_path = data_dir.join("lektio.sqlite3");
             let db = Database::open(&db_path)
                 .map_err(|e| format!("Failed to open SQLite database: {e}"))?;
-            app.manage(AppState { db });
+            app.manage(AppState {
+                db,
+                secrets: Arc::new(OsKeyringStore),
+                gemini: GeminiClient::new(),
+            });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -41,6 +52,12 @@ pub fn run() {
             commands::storage::db_export_backup_to_path,
             commands::storage::db_import_data,
             commands::storage::db_clear_all_data,
+            commands::account::get_ai_account_status,
+            commands::account::connect_gemini_key,
+            commands::account::update_gemini_model,
+            commands::account::disconnect_gemini_key,
+            commands::quiz::generate_quiz,
+            commands::quiz::grade_short_answer,
         ])
         .run(tauri::generate_context!())
         .unwrap_or_else(|e| eprintln!("Error while running Lektio: {e}"));
