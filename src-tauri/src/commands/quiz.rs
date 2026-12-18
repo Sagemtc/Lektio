@@ -2,6 +2,7 @@ use serde::Serialize;
 use tauri::State;
 use crate::ai::models::normalize_gemini_model;
 use crate::ai::normalize::validate_and_normalize_questions;
+use crate::documents::chunker::build_context_for_gemini;
 use crate::error::{AppError, AppResult};
 use crate::models::quiz::{
     EvaluatedBy, GenerateQuizRequest, GeneratedBy, GradeAnswerRequest, GradingResult, QuizQuestion,
@@ -26,32 +27,6 @@ pub struct GradeAnswerResponse {
     pub result: GradingResult,
 }
 
-fn build_fallback_context(request: &GenerateQuizRequest) -> String {
-    request
-        .documents
-        .iter()
-        .filter(|d| request.selected_document_ids.contains(&d.id))
-        .flat_map(|d| d.sections.iter())
-        .map(|s| {
-            let page_attr = s
-                .page
-                .map(|p| format!(" page=\"{p}\""))
-                .unwrap_or_default();
-            let sec_attr = s
-                .heading
-                .as_deref()
-                .map(|h| format!(" section=\"{}\"", h.replace('"', "'")))
-                .unwrap_or_default();
-            format!(
-                "[SOURCE filename=\"{}\"{page_attr}{sec_attr}]\n{}\n[/SOURCE]",
-                s.filename.replace('"', "'"),
-                s.content
-            )
-        })
-        .collect::<Vec<_>>()
-        .join("\n\n")
-}
-
 #[tauri::command]
 pub async fn generate_quiz(
     state: State<'_, AppState>,
@@ -73,7 +48,13 @@ pub async fn generate_quiz(
     let model = normalize_gemini_model(stored_model.as_deref());
 
     let context = if !request.documents.is_empty() && !request.selected_document_ids.is_empty() {
-        build_fallback_context(&request)
+        build_context_for_gemini(
+            &request.documents,
+            &request.selected_document_ids,
+            &request.focus_topics,
+            request.custom_focus.as_deref(),
+            28_000,
+        )
     } else {
         String::new()
     };

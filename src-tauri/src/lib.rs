@@ -1,6 +1,7 @@
 pub mod ai;
 pub mod commands;
 pub mod db;
+pub mod documents;
 pub mod error;
 pub mod models;
 pub mod secrets;
@@ -56,6 +57,8 @@ pub fn run() {
             commands::account::connect_gemini_key,
             commands::account::update_gemini_model,
             commands::account::disconnect_gemini_key,
+            commands::documents::parse_document_paths,
+            commands::documents::parse_document_files,
             commands::quiz::generate_quiz,
             commands::quiz::grade_short_answer,
         ])
