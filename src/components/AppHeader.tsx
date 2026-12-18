@@ -1,7 +1,4 @@
-'use client';
-
-import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { Link, useLocation } from 'react-router';
 import { useEffect, useRef, useState } from 'react';
 import {
   BookOpen,
@@ -16,12 +13,13 @@ import {
 import type { Locale } from '@/lib/i18n/types';
 import type { ThemePreference } from '@/lib/theme/theme';
 import { cn } from '@/lib/utils';
-import { AiAccountDialog, type AiAccountConfig } from './AiAccountDialog';
+import { AiAccountDialog } from './AiAccountDialog';
+import type { DesktopAiAccountStatus } from '@/lib/tauri/commands';
 import { useI18n, useTheme } from './AppProviders';
 
 interface AppHeaderProps {
-  aiConfig?: AiAccountConfig | null;
-  onAccountChange?: (next: AiAccountConfig) => void;
+  aiConfig?: DesktopAiAccountStatus | null;
+  onAccountChange?: (next: DesktopAiAccountStatus) => void;
   externalDialogOpen?: boolean;
   externalDialogNotice?: string | null;
   onExternalDialogClose?: () => void;
@@ -169,7 +167,7 @@ export function AppHeader({
   externalDialogNotice,
   onExternalDialogClose,
 }: AppHeaderProps) {
-  const pathname = usePathname();
+  const { pathname } = useLocation();
   const { locale, setLocale, t } = useI18n();
   const [internalOpen, setInternalOpen] = useState(false);
 
@@ -182,14 +180,8 @@ export function AppHeader({
 
   const buttonLabel = (() => {
     if (!aiConfig) return t.nav.aiAccount;
-    if (aiConfig.authSource === 'user_key') {
+    if (aiConfig.aiConfigured && aiConfig.keyHint) {
       return `${t.nav.yourGemini} (${aiConfig.keyHint})`;
-    }
-    if (aiConfig.authSource === 'owner_session') {
-      return t.nav.ownerGemini;
-    }
-    if (aiConfig.authSource === 'server_default') {
-      return t.nav.hostGemini;
     }
     return t.nav.connectAi;
   })();
@@ -203,7 +195,7 @@ export function AppHeader({
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-2 px-3 py-2.5 sm:gap-3 sm:px-6 sm:py-3">
           <div className="flex min-w-0 items-center gap-3 sm:gap-5">
             <Link
-              href="/"
+              to="/"
               className="flex shrink-0 items-center gap-1.5 text-ink no-underline sm:gap-2"
             >
               <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] bg-accent-solid text-white sm:h-8 sm:w-8">
@@ -222,7 +214,7 @@ export function AppHeader({
               className="hidden items-center gap-1 md:flex"
             >
               <Link
-                href="/"
+                to="/"
                 className={cn(
                   'rounded-[6px] px-3 py-1.5 text-sm font-medium transition-colors',
                   pathname === '/'
@@ -261,7 +253,7 @@ export function AppHeader({
             <ThemeMenuButton />
 
             <Link
-              href="/settings"
+              to="/settings"
               aria-label={t.nav.settings}
               title={t.nav.settingsTooltip}
               className={cn(
@@ -275,7 +267,7 @@ export function AppHeader({
             </Link>
 
             <Link
-              href="/new"
+              to="/new"
               className="inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-[6px] bg-accent-solid px-3.5 py-2 text-sm font-medium text-white transition-colors hover:bg-accent-solid-hover"
             >
               <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -292,7 +284,7 @@ export function AppHeader({
             />
 
             <Link
-              href="/new"
+              to="/new"
               className="inline-flex min-h-10 items-center gap-1 whitespace-nowrap rounded-[6px] bg-accent-solid px-2.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-accent-solid-hover"
             >
               <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -304,7 +296,7 @@ export function AppHeader({
         {/* Mobile Secondary Utility Row (< sm): Dashboard + Connect AI + Theme + Settings */}
         <div className="flex items-center justify-between gap-2 border-t border-border-subtle bg-canvas/70 px-3 py-1.5 sm:hidden">
           <Link
-            href="/"
+            to="/"
             className={cn(
               'inline-flex min-h-9 items-center rounded-[6px] px-2.5 py-1 text-xs font-medium transition-colors',
               pathname === '/'
@@ -334,7 +326,7 @@ export function AppHeader({
             <ThemeMenuButton />
 
             <Link
-              href="/settings"
+              to="/settings"
               aria-label={t.nav.settings}
               title={t.nav.settingsTooltip}
               className={cn(

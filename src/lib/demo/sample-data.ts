@@ -40,7 +40,7 @@ export function createDemoCollection(): LearningCollection {
     id: doc1Id,
     filename: 'cellular-respiration-lecture.md',
     fileType: 'md',
-    sizeBytes: Buffer.byteLength(LECTURE_MD, 'utf8'),
+    sizeBytes: new TextEncoder().encode(LECTURE_MD).length,
     wordCount: countWords(LECTURE_MD),
     extractedAt: now,
     detectedTopics: [
@@ -101,7 +101,7 @@ export function createDemoCollection(): LearningCollection {
     id: doc2Id,
     filename: 'glycolysis-lab-notes.txt',
     fileType: 'txt',
-    sizeBytes: Buffer.byteLength(LAB_NOTES_TXT, 'utf8'),
+    sizeBytes: new TextEncoder().encode(LAB_NOTES_TXT).length,
     wordCount: countWords(LAB_NOTES_TXT),
     extractedAt: now,
     detectedTopics: [

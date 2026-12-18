@@ -29,10 +29,8 @@ export const de: TranslationDictionary = {
     newSessionShort: 'Neu',
     aiAccount: 'KI-Konto',
     yourGemini: 'Dein Gemini',
-    ownerGemini: 'Inhaber (Gemini)',
-    hostGemini: 'Server-Gemini',
     connectAi: 'KI verbinden',
-    languageLabel: 'Website-Sprache',
+    languageLabel: 'App-Sprache',
     themeLabel: 'Design',
     themeLight: 'Hell',
     themeDark: 'Dunkel',
@@ -45,10 +43,9 @@ export const de: TranslationDictionary = {
     eyebrow: 'Lernbereich',
     heading: 'Deine Lernmaterialien',
     resumeQuiz: 'Quiz fortsetzen',
-    connectBannerTitleLocked: 'Verbinde dein Gemini-KI-Konto, um Quizze zu erstellen',
-    connectBannerTitleUnlocked: 'Demo-Modus aktiv (kein Gemini-Schlüssel verbunden)',
+    connectBannerTitle: 'Demo-Modus aktiv (kein Gemini-Schlüssel verbunden)',
     connectBannerDesc:
-      'Verbinde deinen eigenen Google-AI-Studio-Schlüssel, damit Quizze über dein eigenes Kontingent laufen, oder teste die Plattform mit Beispieldaten.',
+      'Verbinde deinen eigenen Google-AI-Studio-Schlüssel, damit Quizze über dein eigenes Kontingent laufen, oder teste die App offline mit Beispieldaten.',
     connectAiButton: 'KI-Konto verbinden',
     tryDemoButton: 'Demo-Quiz testen',
     statsAria: 'Zusammenfassung des Lernfortschritts',
@@ -81,14 +78,12 @@ export const de: TranslationDictionary = {
       'PDF, DOCX, PPTX, TXT, Markdown, JPG/PNG – bis zu 15 MB pro Datei (max. 10 Dateien).',
     aiAccountLabel: 'Gemini-KI-Konto',
     aiAccountReady:
-      'Verbunden ({model}) — bereit, Quizze aus deinen Unterlagen zu erstellen.',
-    aiAccountRequired:
-      'Dieser Server benötigt deinen eigenen kostenlosen Google-AI-Studio-Schlüssel (Gemini), damit Quizze über dein eigenes Kontingent laufen. Du kannst zuerst auch das Beispiel-Quiz ohne Konto testen.',
+      'Verbunden ({model}) — bereit, Quizze aus deinen Lernmaterialien zu erstellen.',
     aiAccountOptional:
-      'Noch kein Gemini-Schlüssel verbunden — verbinde deinen eigenen Google-AI-Studio-Schlüssel für eigene Dokumente oder teste sofort das Beispiel-Quiz.',
-    sharingTitle: 'Privat in deinem Browser',
+      'Noch kein Gemini-Schlüssel verbunden — verbinde deinen eigenen Google-AI-Studio-Schlüssel für eigene Dokumente oder teste sofort offline das Beispiel-Quiz.',
+    sharingTitle: '100 % lokal auf deinem Gerät',
     sharingBody:
-      'Deine hochgeladenen Unterlagen und Quizze bleiben privat in deinem eigenen Browser (IndexedDB). Dateien werden nur im Arbeitsspeicher verarbeitet und nicht am Server gespeichert — Mitschüler:innen über denselben Link sehen deine Dateien nicht und nutzen nicht deinen Gemini-Schlüssel.',
+      'Deine Lernnotizen, Sammlungen und Quiz-Verläufe werden lokal in einer SQLite-Datenbank auf deinem Gerät gespeichert. Dokumente werden nativ auf deinem Rechner verarbeitet — nichts wird auf einen Lektio-Server hochgeladen.',
     sharingExportHint:
       'Backup gewünscht? Du kannst deine Sammlungen jederzeit in den Einstellungen als JSON exportieren.',
     sampleCardLabel: 'Integriertes Beispiel-Quiz',
@@ -112,7 +107,7 @@ export const de: TranslationDictionary = {
     continueLabel: 'Fortsetzen',
     deleteDialogTitle: 'Lernsammlung löschen?',
     deleteDialogDesc:
-      'Dadurch werden „{title}“, die extrahierten Dokumente sowie alle zugehörigen Quizze dauerhaft aus diesem Browser entfernt.',
+      'Dadurch werden „{title}“, die extrahierten Dokumente sowie alle zugehörigen Quizze dauerhaft aus deiner lokalen Datenbank entfernt.',
     deleteDialogConfirm: 'Sammlung löschen',
   },
   newSession: {
@@ -160,7 +155,7 @@ export const de: TranslationDictionary = {
     processingFiles: '{count} Datei(en) werden verarbeitet…',
     processingProgressAria: 'Hochgeladene Dokumente werden verarbeitet',
     networkUploadError:
-      'Dateien konnten nicht hochgeladen werden. Bitte erneut versuchen.',
+      'Die ausgewählten Dateien konnten nicht gelesen oder verarbeitet werden. Bitte erneut versuchen.',
     collectionTitleLabel: 'Titel der Sammlung',
     collectionTitlePlaceholder: 'z. B. Neurobiologie Prüfung',
     includedDocuments: 'Enthaltene Dokumente ({selected} von {total} ausgewählt)',
@@ -173,12 +168,13 @@ export const de: TranslationDictionary = {
     aiRequirementsMissing:
       'Verbinde deinen eigenen Google-AI-Studio-Schlüssel, damit Quizze über dein Kontingent laufen (oder nutze unten den Demo-Modus).',
     uploadDataNote:
-      'PDF, DOCX, PPTX, TXT & Markdown werden nur im Server-RAM verarbeitet und lokal im Browser gespeichert. Bilder (JPG/PNG/WebP) werden beim Hochladen zur Texterkennung an Google Gemini gesendet. Extrahierter Text geht erst beim Erstellen oder Bewerten von Quizzen an Google Gemini.',
-    aiNoticePrefix: 'Privat im Browser & KI-Hinweis:',
+      'PDF, DOCX, PPTX, TXT & Markdown werden lokal auf deinem Gerät verarbeitet und in deiner lokalen SQLite-Datenbank gespeichert. Bilder (JPG/PNG/WebP) werden zur Texterkennung direkt an Google Gemini gesendet. Extrahierter Text geht erst beim Erstellen oder Bewerten von Quizzen an Google Gemini.',
+    aiNoticePrefix: 'Lokal & KI-Hinweis:',
     aiNoticeBody:
-      'Hochgeladene Dateien werden nur im Server-RAM verarbeitet, nicht am Server gespeichert und nicht mit anderen geteilt. Bilder werden beim Hochladen über Google Gemini transkribiert; extrahierter Text, Themenbeschreibungen, Hinweise der Lehrkraft und Textantworten werden beim Erstellen oder Bewerten von Quizzen an Google Gemini gesendet – prüfe wichtige Fakten anhand deiner Unterlagen. Details in der',
-    privacyLink: 'Datenschutzerklärung',
-    termsLink: 'Nutzungsbedingungen',
+      'Deine Dateien bleiben auf deinem Gerät und werden lokal verarbeitet. Bilder werden direkt über Google Gemini transkribiert; extrahierter Text, Hinweise der Lehrkraft und Textantworten werden beim Erstellen oder Bewerten von Quizzen direkt an Google Gemini gesendet – prüfe wichtige Fakten anhand deiner Unterlagen. Details unter',
+    aiNoticeTopicBody:
+      'Deine Themenbeschreibung, optionale Hinweise der Lehrkraft und Textantworten werden beim Erstellen oder Bewerten von Quizzen direkt von dieser App an Google Gemini gesendet – prüfe wichtige Fakten anhand deiner Unterlagen. Details unter',
+    privacyLink: 'Datenschutz & lokale Daten',
     sectionConfig: '2. Quiz-Konfiguration',
     questionCountLabel: 'Anzahl der Fragen',
     customCountAria: 'Benutzerdefinierte Fragenanzahl',
@@ -209,8 +205,6 @@ export const de: TranslationDictionary = {
     readySummary: '{docs} Dokument(e) bereit, {count} Fragen',
     readyTopicSummary: 'Themenübung bereit, {count} Fragen',
     usingUserKey: 'Dein Gemini-Schlüssel ({hint}) – {model}',
-    usingOwnerKey: 'Server-Inhaber-Gemini – {model}',
-    usingHostKey: 'Host-Gemini – {model}',
     notConnectedHint: 'Kein Gemini-Konto verbunden (Demo-Modus verfügbar)',
     generateDemo: 'Demo-Quiz erstellen',
     generatingWithGemini: 'Fragen werden mit Gemini erstellt…',
@@ -222,7 +216,7 @@ export const de: TranslationDictionary = {
     loadingSession: 'Lernsitzung wird geladen…',
     notFoundTitle: 'Quiz-Sitzung nicht gefunden',
     notFoundDesc:
-      'Diese Sitzung wurde möglicherweise aus dem Browser-Speicher gelöscht.',
+      'Diese Sitzung wurde möglicherweise aus deiner lokalen Datenbank gelöscht.',
     backToDashboard: 'Zurück zur Übersicht',
     exit: 'Beenden',
     questionCounterAria: 'Frage {current} von {total}',
@@ -325,7 +319,7 @@ export const de: TranslationDictionary = {
     eyebrow: 'Präferenzen',
     heading: 'Einstellungen',
     subtitle:
-      'Passe Erscheinungsbild, Website-Sprache, bevorzugte Quiz-Sprache, KI-Konto und lokale Browserdaten an.',
+      'Passe Erscheinungsbild, App-Sprache, bevorzugte Quiz-Sprache, KI-Konto und lokale Desktop-Daten an.',
     appearanceTitle: 'Erscheinungsbild',
     appearanceDesc:
       'Wähle zwischen hellem Design, dunklem Design oder der automatischen System-Einstellung.',
@@ -335,23 +329,22 @@ export const de: TranslationDictionary = {
     themeDarkDesc: 'Ruhige dunkle Anthrazit-Oberfläche',
     themeSystem: 'System',
     themeSystemDesc: 'Betriebssystem folgen',
-    websiteLangTitle: 'Website-Sprache',
+    websiteLangTitle: 'App-Sprache',
     websiteLangDesc:
-      'Steuert die Sprache von Navigation, Schaltflächen, Einstellungen und Rechtstexten. Änderungen wirken sofort ohne Neuladen.',
+      'Steuert die Sprache von Navigation, Schaltflächen, Einstellungen und Datenschutzhinweisen. Änderungen wirken sofort ohne Neuladen.',
     langNote:
-      'Das Ändern der Website-Sprache übersetzt niemals deine hochgeladenen Lernunterlagen.',
+      'Das Ändern der App-Sprache übersetzt niemals deine importierten Lernunterlagen.',
     quizLangTitle: 'Standard-Sprache für Quizfragen',
     quizLangDesc:
       'Legt die Standardsprache für Google Gemini beim Erstellen neuer Quizze fest. Du kannst dies pro Sitzung überschreiben.',
     aiAccountTitle: 'Google Gemini KI-Konto',
     aiAccountDesc:
-      'Verwalte deinen persönlichen Google-AI-Studio-Schlüssel oder die Server-Inhaber-Anmeldung.',
+      'Verwalte deinen persönlichen Google-AI-Studio-Schlüssel im sicheren Schlüsselspeicher deines Betriebssystems.',
     manageAiAccount: 'KI-Konto verwalten',
-    privacyTitle: 'Cookies & lokale Daten',
+    privacyTitle: 'Datenschutz & lokale Daten',
     privacyDesc:
-      'Speicherdetails prüfen, Lerndaten exportieren oder alle lokal gespeicherten Daten löschen.',
-    viewPrivacyPolicy: 'Datenschutzerklärung',
-    viewCookiesPage: 'Cookie- & Speicherinfos',
+      'Erfahre, wie Lektio deine Notizen lokal speichert, deinen API-Schlüssel schützt und direkt mit Google Gemini kommuniziert.',
+    viewPrivacyPolicy: 'Datenschutz & Speicherdetails',
   },
   aiDialog: {
     title: 'Google Gemini KI-Konto',
@@ -359,14 +352,9 @@ export const de: TranslationDictionary = {
       'Verbinde dein eigenes Gemini-Konto, damit die Fragenerstellung über dein eigenes Kontingent läuft.',
     closeAria: 'KI-Konto-Dialog schließen',
     connectedUserKey: 'Verbunden mit deinem Schlüssel ({hint})',
-    connectedOwnerEmail: 'Angemeldet als Server-Inhaber ({email})',
-    connectedOwner: 'Angemeldet als Server-Inhaber',
     activeModel: 'Aktives Modell: {model}',
     disconnect: 'Trennen',
     modelLabel: 'Modell:',
-    hostModeTitle: 'Aktuell wird der Host-Schlüssel verwendet (Lokalmodus)',
-    hostModeDesc:
-      'Setze beim Betrieb auf deinem Server-PC REQUIRE_USER_AI_KEY=true oder SERVER_OWNER_PASSCODE in .env.local, damit andere Besucher deinen Schlüssel nicht nutzen können. Ein eigener Schlüssel unten überschreibt den Host-Schlüssel für diesen Browser.',
     connectKeyLabel: 'Google-AI-Studio-Schlüssel verbinden',
     getKeyLink: 'Schlüssel in AI Studio erstellen',
     showKeyAria: 'API-Schlüssel anzeigen',
@@ -374,20 +362,12 @@ export const de: TranslationDictionary = {
     preferredModelLabel: 'Bevorzugtes Gemini-Modell',
     verifyingKey: 'Schlüssel wird mit Gemini geprüft…',
     verifyAndConnect: 'Prüfen & Gemini-Schlüssel verbinden',
-    ownerSignInHeading: 'Anmeldung für Server-Inhaber',
-    signInWithGoogle: 'Mit Google anmelden (nur Inhaber)',
-    ownerPasscodePlaceholder: 'Inhaber-Passcode',
-    checkingPasscode: 'Wird geprüft…',
-    unlock: 'Freischalten',
-    securityNote:
-      'Dein API-Schlüssel wird verschlüsselt in einem HttpOnly-Sitzungs-Cookie in deinem Browser gespeichert — niemals in einer Datenbank und nicht für andere Besucher sichtbar.',
     keyFieldNote:
-      'Wird direkt bei Google Gemini geprüft und nur verschlüsselt in einem HttpOnly-Cookie in diesem Browser gespeichert (nie in einer Datenbank). Der Lektio-Server entschlüsselt den Schlüssel nur kurz im RAM, um deine Anfragen an Google Gemini weiterzuleiten.',
+      'Wird direkt bei Google Gemini geprüft und im nativen Schlüsselspeicher deines Betriebssystems abgelegt (niemals im Klartext oder in localStorage).',
     privacyDetailsLink: 'Datenschutz-Details',
     connectedSuccess: 'Dein Google-Gemini-Konto ist verbunden.',
-    ownerSuccess: 'Als Server-Inhaber angemeldet.',
     modelUpdated: 'Modell auf {model} aktualisiert.',
-    disconnectedSuccess: 'KI-Konto wurde von diesem Browser getrennt.',
+    disconnectedSuccess: 'API-Schlüssel wurde aus dem Schlüsselspeicher entfernt.',
     savingModel: 'Speichert…',
     modelTierHint:
       'Flash-Lite, 3.8 Flash und 4 Hydrogen funktionieren mit kostenlosen & bezahlten Schlüsseln. 4 Neon und 4 Carbon erfordern einen bezahlten API-Tarif.',
@@ -399,57 +379,27 @@ export const de: TranslationDictionary = {
     modelOption4Neon: 'Gemini 4 Neon — Tiefes Denken (Bezahlter Tarif)',
     modelOption4Carbon: 'Gemini 4 Carbon — Maximales Denken (Bezahlter Tarif)',
   },
-  cookieBanner: {
-    title: 'Hinweis zum Browser-Speicher',
-    body: 'Lektio nutzt nur technisch notwendigen Browser-Speicher (lokaler Lernbereich und verschlüsseltes KI-Cookie) – kein Tracking.',
-    cookiesLink: 'Details',
-    dismiss: 'Verstanden',
-  },
   feedback: {
-    triggerFooter: 'Feedback',
-    triggerQuestion: 'Unklare Frage melden',
-    triggerQuestionShort: 'Frage melden',
-    triggerGeneral: 'Feedback senden',
-    dialogTitle: 'Feedback senden',
-    dialogSubtitle:
-      'Melde eine unklare Quizfrage, schlage eine Verbesserung vor oder berichte über ein Problem.',
-    closeAria: 'Feedback-Dialog schließen',
-    categoryLabel: 'Worum geht es?',
-    catQuestion: 'Unklare Frage',
-    catImprovement: 'Verbesserungsvorschlag',
-    catBug: 'Technisches Problem',
-    contextHeading: 'Angehängte Frage',
-    messageLabel: 'Deine Nachricht',
-    messagePlaceholder:
-      'Beschreibe kurz, was unklar war oder was wir an Lektio verbessern können…',
-    privacyHint:
-      'Wird ohne IP-Adresse und ohne deine hochgeladenen Dokumente direkt an den Lektio-Betreiber gesendet. Bitte keine personenbezogenen Daten oder API-Schlüssel einfügen.',
-    emailFallback: 'Oder per E-Mail senden',
-    sending: 'Wird gesendet…',
-    submit: 'Feedback senden',
-    submitError: 'Feedback konnte nicht gesendet werden. Bitte erneut versuchen.',
-    successTitle: 'Danke für dein Feedback!',
-    successBody:
-      'Deine Rückmeldung ist angekommen und hilft dabei, Lektio für alle zu verbessern.',
-    ownerInboxTitle: 'Feedback von Mitschüler:innen',
-    ownerInboxDesc:
-      'Aktuelle Meldungen zu Fragen und Verbesserungsvorschläge auf diesem Server.',
-    ownerInboxEmpty: 'Noch kein Feedback eingegangen.',
-    loadInbox: 'Aktualisieren',
+    triggerFooter: 'Problem auf GitHub melden',
+    triggerQuestion: 'Problem auf GitHub melden',
+    triggerGeneral: 'GitHub Issues öffnen',
+    settingsTitle: 'Feedback & Fehlermeldungen',
+    settingsDesc:
+      'Fehler gefunden oder einen Verbesserungsvorschlag? Erstelle einfach ein Issue im Lektio-GitHub-Repository.',
   },
   privacyControls: {
-    heading: 'Lokale Daten verwalten (Auskunft, Datenübertragbarkeit & Löschung)',
-    desc: 'Deine Lernmaterialien und Quiz-Ergebnisse werden ausschließlich lokal in deinem Browser (IndexedDB) gespeichert. Du kannst diese Daten jederzeit im JSON-Format exportieren (Art. 20 DSGVO), aus einem Backup wiederherstellen oder vollständig löschen (Art. 17 DSGVO).',
+    heading: 'Lokale Daten verwalten (Export, Wiederherstellung & Löschung)',
+    desc: 'Deine Lernmaterialien und Quiz-Ergebnisse werden ausschließlich lokal auf deinem Gerät in einer SQLite-Datenbank gespeichert. Du kannst diese Daten jederzeit im JSON-Format exportieren, aus einem Backup (auch aus der Lektio-Web-App) wiederherstellen oder vollständig löschen.',
     exportButton: 'Lerndaten exportieren (JSON)',
     importButton: 'Backup importieren (JSON)',
     deleteAllButton: 'Alle lokalen Daten löschen',
     exportSuccess:
-      'Datenexport erstellt ({collections} Sammlungen, {quizzes} Quiz-Sitzungen).',
+      'Datenexport gespeichert ({collections} Sammlungen, {quizzes} Quiz-Sitzungen).',
     importPreviewTitle: 'Bereit zum Importieren: „{filename}“',
     importPreviewCounts:
       'Enthält {collections} Sammlung(en) und {quizzes} Quiz-Sitzung(en).',
     importConflictWarning:
-      '{collections} Sammlung(en) und {quizzes} Quiz-Sitzung(en) existieren bereits in diesem Browser.',
+      '{collections} Sammlung(en) und {quizzes} Quiz-Sitzung(en) existieren bereits in deiner lokalen Datenbank.',
     importStrategyLabel: 'Wie sollen vorhandene Einträge behandelt werden?',
     importStrategySkip: 'Vorhandene überspringen (Standard – nur neue hinzufügen)',
     importStrategyCopy: 'Beide behalten (Duplikate als Kopie importieren)',
@@ -460,202 +410,51 @@ export const de: TranslationDictionary = {
     importErrorTooLarge:
       'Die Backup-Datei ist zu groß (maximal 25 MB).',
     importErrorInvalidJson:
-      'Diese Datei enthält kein gültiges JSON. Vorhandene Browserdaten wurden nicht verändert.',
+      'Diese Datei enthält kein gültiges JSON. Vorhandene lokale Daten wurden nicht verändert.',
     importErrorUnsupportedVersion:
-      'Nicht unterstützte Backup-Version. Vorhandene Browserdaten wurden nicht verändert.',
+      'Nicht unterstützte Backup-Version. Vorhandene lokale Daten wurden nicht verändert.',
     importErrorInvalidSchema:
-      'Diese Datei entspricht nicht dem Lektio-Backup-Format. Vorhandene Browserdaten wurden nicht verändert.',
+      'Diese Datei entspricht nicht dem Lektio-Backup-Format. Vorhandene lokale Daten wurden nicht verändert.',
     deleteSuccess:
-      'Alle lokal im Browser gespeicherten Lernsammlungen, Quiz-Verläufe, Einstellungen und die KI-Sitzung wurden gelöscht.',
+      'Alle lokal gespeicherten Sammlungen, Quiz-Verläufe und dein gespeicherter Gemini-API-Schlüssel wurden gelöscht.',
     importantTitle: 'Wichtiger Hinweis:',
     importantDesc:
-      'Das Löschen lokaler Browserdaten entfernt keine Inhalte, die zuvor im Rahmen einer KI-Anfrage an Google Gemini übermittelt wurden, und löscht keine serverseitigen Zugriffsprotokolle. Nutze für formelle DSGVO-Anfragen die Kontaktdaten des Betreibers.',
+      'Das Löschen lokaler Daten entfernt die SQLite-Datenbank und den Eintrag im Schlüsselspeicher auf diesem Gerät. Zuvor an Google Gemini gesendete Anfragen oder Bilder unterliegen weiterhin den Einstellungen deines Google-AI-Studio-Kontos.',
     confirmTitle: 'Alle lokalen Lerndaten löschen?',
     confirmDesc:
-      'Dadurch werden sämtliche Lernsammlungen, Quiz-Ergebnisse, Einwilligungseinstellungen und deine aktive KI-Sitzung unwiderruflich aus diesem Browser entfernt. Bereits an Google Gemini übermittelte Anfragen bleiben davon unberührt.',
+      'Dadurch werden sämtliche Lernsammlungen, Quiz-Ergebnisse und dein Gemini-API-Schlüssel unwiderruflich von diesem Gerät entfernt. Bereits an Google Gemini übermittelte Anfragen bleiben davon unberührt.',
     confirmButton: 'Unwiderruflich löschen',
     cancelButton: 'Abbrechen',
   },
   footer: {
     tagline:
-      'Lektio – Aktive Lernplattform, KI-gestützte Lernfragen mit Google Gemini',
-    navAria: 'Rechtliches',
-    impressum: 'Impressum',
-    privacy: 'Datenschutz',
-    terms: 'Nutzungsbedingungen',
-    cookies: 'Cookies & Speicher',
-    contact: 'Kontakt',
+      'Lektio Desktop – Lokales aktives Lernen mit Google Gemini',
+    navAria: 'App-Links',
+    privacy: 'Datenschutz & lokale Daten',
+    settings: 'Einstellungen',
   },
-  legal: {
-    navAria: 'Rechtliche Seiten',
-    eyebrow: 'Rechtliche Informationen, Österreich / EU',
-    authoritativeNote: '',
-    operatorBannerTitle:
-      'Hinweis für den Website-Betreiber (vor Veröffentlichung prüfen)',
-    operatorBannerDesc:
-      'In den folgenden Texten sind noch Platzhalter in eckigen Klammern (z. B. [VOLLSTÄNDIGER NAME / FIRMA]) enthalten. Diese können zentral über NEXT_PUBLIC_OPERATOR_* in .env.local oder in src/lib/legal/operator.ts eingetragen werden.',
-    tabs: {
-      impressum: 'Impressum',
-      datenschutz: 'Datenschutz',
-      nutzungsbedingungen: 'Nutzungsbedingungen',
-      cookies: 'Cookies & Speicher',
-      kontakt: 'Kontakt & Rechte',
-    },
-    impressum: {
-      pageTitle: 'Impressum | Lektio',
-      title: 'Impressum & Offenlegung',
-      subtitle:
-        'Angaben gemäß österreichischem Mediengesetz (§ 25 MedienG) und E-Commerce-Gesetz (§ 5 ECG).',
-      operatorHeading: 'Medieninhaber & Diensteanbieter',
-      labelName: 'Name / Firma:',
-      labelAddress: 'Anschrift / Sitz:',
-      labelEmail: 'E-Mail:',
-      labelPhone: 'Telefon:',
-      labelBusiness: 'Unternehmensangaben:',
-      classificationHeading: 'Einordnung nach österreichischem Recht',
-      medienG:
-        'Mediengesetz (§ 25 Abs. 5 MedienG – Kleine Offenlegung): Da diese Plattform als interaktives Lernwerkzeug dient und keine redaktionellen Inhalte veröffentlicht, die geeignet sind, die öffentliche Meinungsbildung zu beeinflussen, greift für den privaten, nicht-kommerziellen Betrieb grundsätzlich die eingeschränkte Offenlegungspflicht.',
-      ecg:
-        'E-Commerce-Gesetz (§ 5 ECG): § 5 ECG gilt für kommerzielle bzw. geschäftsmäßige Dienste der Informationsgesellschaft. Sofern die Plattform rein privat und unentgeltlich ohne Gewinnerzielungsabsicht betrieben wird, bestehen regelmäßig keine gewerblichen Zusatzpflichten. Bei kommerzieller Nutzung sind Firmenbuchdaten, UID-Nummer, Aufsichtsbehörde und WKO-Kammerzugehörigkeit zu ergänzen.',
-      checklistHeading: 'Checkliste für den Betreiber vor Veröffentlichung',
-      checklistItems: [
-        'Vollständigen bürgerlichen Namen bzw. exakten Firmenwortlaut eintragen.',
-        'Ladungsfähige geografische Anschrift angeben (kein reines Postfach).',
-        'Erreichbare E-Mail-Adresse für direkte Kontaktaufnahme und DSGVO-Anfragen hinterlegen.',
-        'Bei gewerblichem Betrieb oder Monetarisierung: Rechtsform, Firmenbuchdaten, UID-Nummer, Gewerbebehörde und WKO-Fachgruppe ergänzen.',
-      ],
-    },
-    datenschutz: {
-      pageTitle: 'Datenschutzerklärung | Lektio',
-      title: 'Datenschutzerklärung',
-      subtitle:
-        'Informationen zur Datenverarbeitung gemäß Art. 13 und 14 DSGVO sowie § 165 Abs. 3 TKG 2021.',
-      s1Title: '1. Verantwortlicher',
-      s1Intro: 'Verantwortlicher im Sinne der Datenschutz-Grundverordnung (DSGVO):',
-      s2Title: '2. Welche Daten verarbeitet werden & Zwecke',
-      s2Items: [
-        'Server- und Zugriffsprotokolle (Hosting): Beim Aufruf der Website verarbeitet der Webserver / Reverse-Proxy technisch bedingt Verbindungsdaten (IP-Adresse, Zeitstempel, URL, HTTP-Status, User-Agent) zur Sicherstellung des Betriebs und zur Missbrauchsabwehr.',
-        'Hochgeladene Lernmaterialien (RAM-Verarbeitung & Bild-OCR): Hochgeladene PDF-, DOCX-, PPTX-, TXT- und Markdown-Dateien werden ausschließlich im Server-RAM ausgelesen und nicht dauerhaft am Server gespeichert. Hochgeladene Bilder (JPG, PNG, WebP) werden beim Hochladen aus dem RAM zur Texterkennung an Google Gemini übermittelt.',
-        'Lokale Lern- und Quizdaten (IndexedDB): Extrahierte Dokumentabschnitte, Themenbeschreibungen, optionale Hinweise der Lehrkraft, generierte Quizze, Antworten und Lernfortschritte werden lokal im Browser in IndexedDB gespeichert.',
-        'KI-Account-Sitzung (Cookie): Ein verbundener Gemini-API-Schlüssel wird bei Google Gemini geprüft und AES-256-GCM-verschlüsselt in einem technisch notwendigen HttpOnly-Cookie (lektio_ai_session) in deinem Browser gespeichert – niemals in einer Server-Datenbank. Der Lektio-Server entschlüsselt ihn nur kurz im RAM, um deine Anfragen an Google Gemini weiterzuleiten.',
-        'Optionales Inhaber-Login (Google OAuth): Nur sofern vom Betreiber aktiviert, nutzt die Inhaber-Anmeldung Google OAuth (accounts.google.com) sowie ein kurzlebiges CSRF-Cookie (lektio_oauth_state, 10 Minuten).',
-        'Schriftarten (Self-Hosting): IBM Plex Sans und IBM Plex Mono werden beim Build-Prozess lokal gebündelt; es findet zur Laufzeit keine Verbindung zu externen Google-Fonts-Servern statt.',
-        'Freiwilliges Feedback: Bei Nutzung des Feedback-Formulars werden ausschließlich Kategorie, Nachrichtentext und optional der gemeldete Fragetext am Server (data/feedback.jsonl) für den Betreiber gespeichert – ohne IP-Adresse, hochgeladene Dateien oder API-Schlüssel.',
-      ],
-      s3Title: '3. Rechtsgrundlagen der Verarbeitung',
-      s3Items: [
-        'Art. 6 Abs. 1 lit. b DSGVO (Vertragserfüllung / Bereitstellung des angeforderten Dienstes), soweit Nutzer Dokumente hochladen und eine Quiz-Generierung anfordern.',
-        'Art. 6 Abs. 1 lit. f DSGVO (berechtigtes Interesse an einem sicheren und vor Missbrauch geschützten Serverbetrieb, z. B. Rate-Limiting und Server-Logs).',
-        '§ 165 Abs. 3 TKG 2021 (technisch notwendiger Speicher): Cookies und lokaler Browser-Speicher werden ausschließlich zur Bereitstellung des Lernbereichs und der optionalen KI-Sitzung eingesetzt – ohne Tracking oder Analyse.',
-        'Hinweis für den Betreiber: Die konkrete Rechtsgrundlage hängt von der Ausgestaltung (privat vs. gewerblich) ab und sollte vor Livegang rechtlich geprüft werden.',
-      ],
-      s4Title: '4. Speicherdauer',
-      s4Items: [
-        'Hochgeladene Dateien am Server: Nur flüchtig im Arbeitsspeicher während der Anfrage; keine dauerhafte Speicherung.',
-        'Lokale Lerndaten (IndexedDB): Bis zur manuellen Löschung durch den Nutzer.',
-        'KI-Sitzungs-Cookie: Maximal 30 Tage oder bis zur Abmeldung.',
-        'Freiwilliges Feedback: Gespeichert am Server, bis es vom Betreiber geprüft und gelöscht wird.',
-        'Server-/Proxy-Logs:',
-      ],
-      s5Title: '5. Einsatz von Google Gemini (KI-Verarbeitung & Drittlandtransfer)',
-      s5P1:
-        'Zur Bildtranskription, Fragenerstellung aus Dokumentauszügen, Themenbeschreibungen und optionalen Hinweisen der Lehrkraft sowie zur Bewertung von Textantworten werden diese Eingaben über die offizielle Gemini API an Google übermittelt (für Nutzer im EWR regelmäßig Google Ireland Limited / Google LLC, USA).',
-      s5P2:
-        'Wichtiger Transparenzhinweis: Ob und wie lange Google übermittelte Inhalte speichert, ob eine Verarbeitung außerhalb des EWR (insbesondere in den USA) erfolgt und ob Inhalte zur Modellverbesserung verwendet werden, richtet sich nach dem verwendeten API-Tarif (Free Tier vs. Paid Services), dem Kontostandort (EWR-Regeln in den Gemini API Additional Terms of Service) sowie den abgeschlossenen Vertragsbedingungen (z. B. Google Cloud DPA / Standardvertragsklauseln / EU-US DPF). Laden Sie ohne entsprechende Prüfung keine hochsensiblen oder personenbezogenen Dokumente Dritter hoch.',
-      s5P3: 'Im Demo-Modus werden keine Dokumente an Google übermittelt.',
-      s6Title: '6. Sicherheitsmaßnahmen',
-      s6Desc:
-        'Zu den implementierten Maßnahmen zählen serverseitige Schlüsselhaltung, AES-256-GCM-Verschlüsselung von Nutzer-Schlüsseln in HttpOnly-Cookies, Same-Origin-CSRF-Prüfungen, Sliding-Window-Rate-Limiting, Magic-Byte-Prüfung hochgeladener Dateien, XML-Trennzeichen-Maskierung gegen Prompt-Injection sowie restriktive HTTP-Sicherheitsheader (CSP, X-Frame-Options, X-Content-Type-Options).',
-      s7Title: '7. Ihre Rechte nach der DSGVO & Beschwerderecht',
-      s7P1:
-        'Ihnen stehen die Rechte auf Auskunft (Art. 15), Berichtigung (Art. 16), Löschung (Art. 17), Einschränkung der Verarbeitung (Art. 18), Datenübertragbarkeit (Art. 20), Widerspruch (Art. 21) sowie Widerruf erteilter Einwilligungen (Art. 7 Abs. 3) zu.',
-      s7P2:
-        'Zudem besteht das Recht auf Beschwerde bei der zuständigen Aufsichtsbehörde (Art. 77 DSGVO):',
-      dsbName: 'Österreichische Datenschutzbehörde (DSB)',
-      dsbAddress: 'Barichgasse 40–42, 1030 Wien, Österreich',
-    },
-    nutzungsbedingungen: {
-      pageTitle: 'Nutzungsbedingungen | Lektio',
-      title: 'Nutzungsbedingungen',
-      subtitle: 'Rahmenbedingungen für die Nutzung der Lernplattform Lektio.',
-      s1Title: '1. Leistungsgegenstand',
-      s1Desc:
-        'Lektio ist eine webbasierte Lernplattform, mit der Nutzer eigene Lernunterlagen hochladen können, um mithilfe von Google Gemini interaktive Übungsfragen zu erstellen. Die Bereitstellung erfolgt derzeit als nicht-kommerzielles Lernprojekt ohne Anspruch auf ständige Verfügbarkeit.',
-      s2Title: '2. Zulässige Nutzung & unzulässige Handlungen',
-      s2Intro:
-        'Die Plattform darf ausschließlich für persönliche Lern- und Studienzwecke genutzt werden. Untersagt sind insbesondere:',
-      s2Items: [
-        'das Hochladen rechtswidriger, beleidigender oder schadsoftwarebehafteter Dateien;',
-        'automatisiertes Scraping, übermäßige Last-Erzeugung oder das Umgehen von Sicherheits- und Rate-Limit-Mechanismen;',
-        'Versuche, über hochgeladene Dokumente oder Antworten die Systeminstruktionen des KI-Modells zu manipulieren (Prompt-Injection).',
-      ],
-      s3Title: '3. Verantwortung für Inhalte & Urheberrecht (UrhG)',
-      s3Desc:
-        'Du bleibst für alle hochgeladenen Dokumente verantwortlich und bestätigst, über die erforderlichen Nutzungsrechte oder gesetzlichen Befugnisse (z. B. nach dem österreichischen Urheberrechtsgesetz – UrhG) zu verfügen, um die Dokumente hochzuladen und an Google Gemini übermitteln zu lassen.',
-      s4Title: '4. KI-generierte Lerninhalte & ihre Grenzen',
-      s4Desc:
-        'Fragen, Antwortoptionen, Bewertungen und Erklärungen werden automatisiert durch Google Gemini erzeugt und können sachliche Fehler enthalten. Überprüfe wichtige Lerninhalte stets anhand deiner Originalunterlagen. Die Plattform ersetzt keine offizielle Prüfungsbewertung oder Fachberatung.',
-      s5Title: '5. Verfügbarkeit & Haftung nach österreichischem Recht',
-      s5Desc:
-        'Der Betreiber übernimmt keine Gewähr für ununterbrochene Erreichbarkeit oder die inhaltliche Richtigkeit KI-generierter Ausgaben. Außer bei Personenschäden und im Anwendungsbereich des PHG haftet der Betreiber nach österreichischem Recht nur bei Vorsatz oder grober Fahrlässigkeit; eine Haftung für leichte Fahrlässigkeit sowie für mittelbare Schäden oder Verluste im lokalen Browser-Speicher wird im gesetzlich zulässigen Umfang ausgeschlossen.',
-      s6Title: '6. Sperrung bei Missbrauch',
-      s6Desc:
-        'Bei missbräuchlicher Nutzung oder Verstößen gegen diese Nutzungsbedingungen behält sich der Betreiber vor, den Zugriff einzuschränken oder zu sperren.',
-    },
-    cookies: {
-      pageTitle: 'Cookie- & Speicherinformationen | Lektio',
-      title: 'Cookie- & Speicherinformationen',
-      subtitle:
-        'Transparente Übersicht über Cookies und lokalen Browser-Speicher gemäß § 165 Abs. 3 TKG 2021 und DSGVO.',
-      s1Title: 'Rechtlicher Rahmen (§ 165 Abs. 3 TKG 2021 & DSGVO)',
-      s1P1:
-        'Nach § 165 Abs. 3 TKG 2021 ist das Speichern von oder der Zugriff auf Informationen im Endgerät des Nutzers (einschließlich HTTP-Cookies, IndexedDB und localStorage) grundsätzlich nur mit Einwilligung zulässig, sofern nicht technisch unbedingt erforderlich.',
-      s1P2:
-        'Lektio verzichtet vollständig auf Analyse-, Statistik- und Marketing-Tracking und nutzt nur technisch notwendigen Speicher. Da keine optionalen Tracker geladen werden, ist kein Einwilligungs-Popup nötig; beim ersten Besuch erscheint nur ein kompakter Hinweis mit Link zu dieser Seite.',
-      s2Title: 'Übersicht der verwendeten Speichermechanismen',
-      colName: 'Name / Technik',
-      colCategory: 'Kategorie',
-      colPurpose: 'Zweck',
-      colDuration: 'Speicherdauer',
-      rows: [
-        {
-          name: 'lektio_ai_session',
-          category: 'Technisch notwendig (Cookie)',
-          purpose:
-            'AES-256-GCM-verschlüsselte Speicherung Ihres verbundenen Gemini-API-Schlüssels oder Inhaber-Logins (HttpOnly).',
-          duration: '30 Tage / Abmeldung',
-        },
-        {
-          name: 'lektio_oauth_state',
-          category: 'Technisch notwendig (Cookie)',
-          purpose:
-            'Kurzfristiger CSRF-Schutz bei optionalem Google-Owner-Login.',
-          duration: '10 Minuten',
-        },
-        {
-          name: 'lektio-study-db (IndexedDB)',
-          category: 'Technisch notwendig (lokaler Speicher)',
-          purpose:
-            'Lokale Speicherung Ihrer Lernsammlungen, Quizze und Fortschritte ohne Server-Datenbank.',
-          duration: 'Bis zur Löschung durch Nutzer',
-        },
-        {
-          name: 'lektio_consent_v1, lektio_theme, lektio_locale, lektio_quiz_language (localStorage)',
-          category: 'Technisch notwendig (lokaler Speicher)',
-          purpose:
-            'Speichert das Ausblenden des Speicher-Hinweises, Design (Hell/Dunkel/System), Website-Sprache und Quiz-Sprache.',
-          duration: 'Bis zur Löschung durch Nutzer',
-        },
-      ],
-    },
-    kontakt: {
-      pageTitle: 'Kontakt & Datenschutz-Anfragen | Lektio',
-      title: 'Kontakt & Datenschutz-Anfragen',
-      subtitle:
-        'Direkter Kontakt zum Betreiber sowie Werkzeuge zur Ausübung Ihrer Betroffenenrechte.',
-      operatorHeading: 'Kontakt zum Betreiber',
-      gdprNote:
-        'Für Anfragen zu deinen Rechten nach Art. 15–22 DSGVO (Auskunft, Berichtigung, Löschung, Einschränkung, Datenübertragbarkeit oder Widerspruch) wende dich bitte direkt an die oben angegebene E-Mail-Adresse.',
-    },
+  privacy: {
+    pageTitle: 'Datenschutz & lokale Daten | Lektio',
+    eyebrow: 'Lokale Desktop-Architektur',
+    title: 'Datenschutz & lokale Daten',
+    subtitle:
+      'Wie Lektio deine Lernunterlagen, deinen API-Schlüssel und deine Quizdaten auf deinem Computer verarbeitet.',
+    backToDashboard: 'Zurück zur Übersicht',
+    s1Title: '1. Lokaler Speicher (SQLite auf deinem Gerät)',
+    s1Body:
+      'Alle Lernsammlungen, extrahierten Dokumentabschnitte, Themenbeschreibungen, Hinweise der Lehrkraft, Quizze, Antworten und Fortschritte werden ausschließlich in einer lokalen SQLite-Datenbank im App-Datenverzeichnis deines Betriebssystems gespeichert. Lektio betreibt keinen zentralen Server, nutzt kein Tracking und setzt keine HTTP-Cookies.',
+    s2Title: '2. Native Dokumentenverarbeitung',
+    s2Body:
+      'PDF-, DOCX-, PPTX-, TXT- und Markdown-Dateien werden nativ in Rust direkt auf deinem Gerät ausgelesen. Es wird nichts auf einen Lektio-Server hochgeladen.',
+    s3Title: '3. Schutz des API-Schlüssels (OS-Schlüsselspeicher)',
+    s3Body:
+      'Dein Google-AI-Studio-Gemini-Schlüssel wird im nativen Schlüsselspeicher deines Betriebssystems abgelegt (Secret Service unter Linux, Keychain unter macOS, Anmeldeinformationsverwaltung unter Windows) — niemals in Klartextdateien, localStorage oder Cookies.',
+    s4Title: '4. Direkte Anfragen an Google Gemini',
+    s4Body:
+      'Wenn du KI-Funktionen nutzt (Transkription von JPG/PNG/WebP-Bildern, Fragenerstellung oder Bewertung kurzer Textantworten), sendet die App nur die jeweilige Anfrage direkt über HTTPS an die Google Gemini API mit deinem eigenen Schlüssel. Der Demo-Modus sowie die deterministische Bewertung von Auswahl-, Lücken-, Zuordnungs- und Reihenfolgefragen funktionieren 100 % offline.',
+    s5Title: '5. Datenportabilität & Löschung',
+    s5Body:
+      'Du kannst jederzeit alle Sammlungen und Quiz-Sitzungen als JSON exportieren (kompatibel mit Backups aus der Lektio-Web-App), Backups importieren oder alle lokalen Daten samt API-Schlüssel in den Einstellungen unwiderruflich löschen.',
+    goToSettings: 'Datenverwaltung in den Einstellungen öffnen',
   },
 };

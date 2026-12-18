@@ -1,12 +1,10 @@
-'use client';
-
-import Link from 'next/link';
-import { MessageSquarePlus } from 'lucide-react';
-import { useFeedbackDialog, useI18n } from './AppProviders';
+import { Link } from 'react-router';
+import { ExternalLink } from 'lucide-react';
+import { GITHUB_ISSUES_URL, openExternalUrl } from '@/lib/tauri/commands';
+import { useI18n } from './AppProviders';
 
 export function SiteFooter() {
   const { t } = useI18n();
-  const { openFeedback } = useFeedbackDialog();
 
   return (
     <footer className="mt-16 border-t border-border-subtle bg-surface">
@@ -19,41 +17,23 @@ export function SiteFooter() {
         >
           <button
             type="button"
-            onClick={() => openFeedback({ initialCategory: 'improvement' })}
+            onClick={() => void openExternalUrl(GITHUB_ISSUES_URL)}
             className="inline-flex cursor-pointer items-center gap-1 font-medium text-accent-text hover:underline"
           >
-            <MessageSquarePlus className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{t.feedback.triggerFooter}</span>
+            <ExternalLink className="h-3 w-3" aria-hidden="true" />
           </button>
           <Link
-            href="/legal/impressum"
-            className="text-ink-secondary hover:text-ink hover:underline"
-          >
-            {t.footer.impressum}
-          </Link>
-          <Link
-            href="/legal/datenschutz"
+            to="/privacy"
             className="text-ink-secondary hover:text-ink hover:underline"
           >
             {t.footer.privacy}
           </Link>
           <Link
-            href="/legal/nutzungsbedingungen"
+            to="/settings"
             className="text-ink-secondary hover:text-ink hover:underline"
           >
-            {t.footer.terms}
-          </Link>
-          <Link
-            href="/legal/cookies"
-            className="text-ink-secondary hover:text-ink hover:underline"
-          >
-            {t.footer.cookies}
-          </Link>
-          <Link
-            href="/legal/kontakt"
-            className="text-ink-secondary hover:text-ink hover:underline"
-          >
-            {t.footer.contact}
+            {t.footer.settings}
           </Link>
         </nav>
       </div>
