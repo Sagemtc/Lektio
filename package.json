@@ -9,7 +9,9 @@
     "preview": "vite preview",
     "lint": "eslint src",
     "test": "vitest run",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "tauri:build:linux": "tauri build --bundles appimage",
+    "tauri:build:win": "tauri build --bundles nsis,msi"
   },
   "pnpm": {
     "ignoredBuiltDependencies": [

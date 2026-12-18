@@ -26,13 +26,28 @@
   },
   "bundle": {
     "active": true,
-    "targets": "all",
+    "targets": ["appimage", "nsis", "msi"],
+    "category": "Education",
+    "shortDescription": "Local-first active-learning desktop app with Google Gemini",
+    "longDescription": "Import study documents or describe a topic to practice with 7 interactive question types, immediate cited feedback, and local SQLite storage.",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "linux": {
+      "appimage": {
+        "bundleMediaFramework": false
+      }
+    },
+    "windows": {
+      "nsis": {
+        "languages": ["English", "German"],
+        "displayLanguageSelector": true,
+        "installMode": "currentUser"
+      }
+    }
   }
 }

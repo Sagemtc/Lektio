@@ -28,7 +28,11 @@ Students import PDF/DOCX/PPTX/TXT/MD/JPG/PNG/WebP — or *describe a topic* (e.g
 - Run desktop app in dev mode:
   `pnpm tauri dev`
 - Build desktop binary / installer:
-  `pnpm tauri build --no-bundle` (or `pnpm tauri build` for OS packages)
+  `pnpm tauri build --no-bundle` (or `pnpm tauri:build:linux` for Linux `.AppImage` / `pnpm tauri:build:win` on Windows for NSIS `.exe` & `.msi`)
+
+## Releases (Linux AppImage & Windows Installer)
+- **Local Linux AppImage:** Run `pnpm tauri:build:linux` (if `linuxdeploy` fails stripping `.relr.dyn` sections on newer distros, run `NO_STRIP=true pnpm tauri:build:linux`). Output is written to `src-tauri/target/release/bundle/appimage/`.
+- **GitHub Release (Linux AppImage + Windows NSIS `.exe` & `.msi`):** Configured in `.github/workflows/release.yml`. Push a version tag (e.g. `git tag v1.0.0 && git push origin v1.0.0`) or trigger **Release Desktop Installers** manually from the GitHub Actions tab to create a draft release with all installers attached.
 
 ## Security & privacy design
 - **API key:** Stored in the OS native credential store (`keyring`), never in plaintext files, SQLite, or `localStorage`; only masked hints (`AIza••••XXXX`) are returned to the WebView.
