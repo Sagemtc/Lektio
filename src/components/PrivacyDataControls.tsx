@@ -1,6 +1,5 @@
-'use client';
-
 import { useRef, useState } from 'react';
+import { save } from '@tauri-apps/plugin-dialog';
 import {
   AlertCircle,
   Check,
@@ -11,7 +10,6 @@ import {
 } from 'lucide-react';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { interpolate } from '@/lib/i18n';
-import { clearConsentPreferences } from '@/lib/legal/consent';
 import {
   analyzeImportConflicts,
   MAX_BACKUP_BYTES,
@@ -20,7 +18,12 @@ import {
   type ImportConflictStrategy,
   type ValidatedBackup,
 } from '@/lib/storage/backup';
-import { storageRepo } from '@/lib/storage/indexeddb';
+import { storageRepo } from '@/lib/storage/tauri-sqlite';
+import {
+  dbExportBackupToPath,
+  disconnectGeminiKey,
+  isTauriRuntime,
+} from '@/lib/tauri/commands';
 import { useI18n } from './AppProviders';
 
 interface PendingImport {
@@ -29,7 +32,13 @@ interface PendingImport {
   analysis: ImportConflictAnalysis;
 }
 
-export function PrivacyDataControls() {
+interface PrivacyDataControlsProps {
+  onDataCleared?: () => void;
+}
+
+export function PrivacyDataControls({
+  onDataCleared,
+}: PrivacyDataControlsProps) {
   const { t } = useI18n();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -44,13 +53,33 @@ export function PrivacyDataControls() {
     setStatusMsg(null);
     setErrorMsg(null);
     try {
+      const defaultName = `lektio-datenexport-${new Date().toISOString().slice(0, 10)}.json`;
+
+      if (isTauriRuntime()) {
+        const targetPath = await save({
+          defaultPath: defaultName,
+          filters: [{ name: 'JSON', extensions: ['json'] }],
+        });
+        if (!targetPath) {
+          return;
+        }
+        const summary = await dbExportBackupToPath(targetPath);
+        setStatusMsg(
+          interpolate(t.privacyControls.exportSuccess, {
+            collections: summary.collections,
+            quizzes: summary.quizzes,
+          })
+        );
+        return;
+      }
+
       const payload = await storageRepo.exportAllData();
       const json = JSON.stringify(payload, null, 2);
       const blob = new Blob([json], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `lektio-datenexport-${new Date().toISOString().slice(0, 10)}.json`;
+      a.download = defaultName;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -60,6 +89,10 @@ export function PrivacyDataControls() {
           collections: payload.collections.length,
           quizzes: payload.quizzes.length,
         })
+      );
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : 'Failed to export backup.'
       );
     } finally {
       setBusy(false);
@@ -138,6 +171,10 @@ export function PrivacyDataControls() {
           skipped: summary.collectionsSkipped + summary.quizzesSkipped,
         })
       );
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : t.privacyControls.importErrorInvalidSchema
+      );
     } finally {
       setBusy(false);
     }
@@ -151,11 +188,13 @@ export function PrivacyDataControls() {
     setPendingImport(null);
     try {
       await storageRepo.clearAllData();
-      clearConsentPreferences();
-      await fetch('/api/auth/ai-account', { method: 'DELETE' }).catch(
-        () => undefined
-      );
+      await disconnectGeminiKey().catch(() => undefined);
       setStatusMsg(t.privacyControls.deleteSuccess);
+      onDataCleared?.();
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : 'Could not delete local data.'
+      );
     } finally {
       setBusy(false);
     }

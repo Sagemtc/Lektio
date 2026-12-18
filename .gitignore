@@ -4,8 +4,13 @@ node_modules/
 # Next.js / build outputs
 .next/
 out/
+dist/
 build/
 *.tsbuildinfo
+
+# Tauri / Rust build outputs
+src-tauri/target/
+src-tauri/gen/schemas/
 
 # Environment & local secrets
 .env
