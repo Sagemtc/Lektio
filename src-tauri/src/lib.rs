@@ -1,0 +1,47 @@
+pub mod commands;
+pub mod db;
+pub mod error;
+pub mod models;
+
+use tauri::Manager;
+use db::Database;
+
+pub struct AppState {
+    pub db: Database,
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
+        .setup(|app| {
+            let data_dir = app
+                .path()
+                .app_data_dir()
+                .map_err(|e| format!("Failed to resolve app data directory: {e}"))?;
+            let db_path = data_dir.join("lektio.sqlite3");
+            let db = Database::open(&db_path)
+                .map_err(|e| format!("Failed to open SQLite database: {e}"))?;
+            app.manage(AppState { db });
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::storage::db_list_collections,
+            commands::storage::db_get_collection,
+            commands::storage::db_save_collection,
+            commands::storage::db_delete_collection,
+            commands::storage::db_list_quizzes,
+            commands::storage::db_list_quizzes_by_collection,
+            commands::storage::db_get_quiz,
+            commands::storage::db_save_quiz,
+            commands::storage::db_delete_quiz,
+            commands::storage::db_get_dashboard_stats,
+            commands::storage::db_export_all_data,
+            commands::storage::db_export_backup_to_path,
+            commands::storage::db_import_data,
+            commands::storage::db_clear_all_data,
+        ])
+        .run(tauri::generate_context!())
+        .unwrap_or_else(|e| eprintln!("Error while running Lektio: {e}"));
+}
