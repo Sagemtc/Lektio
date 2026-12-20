@@ -651,4 +651,36 @@ mod tests {
         bad.schema_version = 2;
         assert!(db.import_data(&bad, ImportConflictStrategy::Skip).is_err());
     }
+
+    #[test]
+    fn skipped_grading_status_persists_and_counts_in_stats() {
+        let db = Database::open_in_memory().expect("open db");
+        db.save_collection(&sample_collection("col-1", "2026-01-01T00:00:00Z"))
+            .expect("save col");
+
+        let mut quiz = sample_quiz("q-skip", "col-1", QuizStatus::Completed, 0.0, "Membranes");
+        let q_id = quiz.questions[0].id.clone();
+        quiz.results.insert(
+            q_id.clone(),
+            GradingResult {
+                status: GradingStatus::Skipped,
+                score: 0.0,
+                feedback: String::new(),
+                misconception: None,
+                criteria_results: None,
+                evaluated_by: EvaluatedBy::Deterministic,
+            },
+        );
+        db.save_quiz(&quiz).expect("save skipped quiz");
+
+        let loaded = db.get_quiz("q-skip").expect("get quiz").expect("quiz exists");
+        assert_eq!(loaded.results[&q_id].status, GradingStatus::Skipped);
+
+        let stats = db.get_dashboard_stats().expect("stats");
+        assert_eq!(stats.completed_quizzes, 1);
+        assert_eq!(stats.total_questions_answered, 1);
+        assert_eq!(stats.overall_accuracy, 0);
+        assert_eq!(stats.weak_topics.len(), 1);
+        assert_eq!(stats.weak_topics[0].topic, "Membranes");
+    }
 }

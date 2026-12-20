@@ -1,27 +1,16 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { Link } from 'react-router';
 import { ArrowLeft, ShieldCheck } from 'lucide-react';
 import { AppHeader } from '@/components/AppHeader';
 import { useI18n } from '@/components/AppProviders';
 import { SiteFooter } from '@/components/SiteFooter';
-import {
-  getAiAccountStatus,
-  type DesktopAiAccountStatus,
-} from '@/lib/tauri/commands';
 
 export default function PrivacyPage() {
   const { t } = useI18n();
-  const [aiConfig, setAiConfig] = useState<DesktopAiAccountStatus | null>(null);
 
   useEffect(() => {
     document.title = t.privacy.pageTitle;
   }, [t.privacy.pageTitle]);
-
-  useEffect(() => {
-    getAiAccountStatus()
-      .then((d) => setAiConfig(d))
-      .catch(() => setAiConfig(null));
-  }, []);
 
   const sections = [
     { title: t.privacy.s1Title, body: t.privacy.s1Body },
@@ -32,11 +21,8 @@ export default function PrivacyPage() {
   ];
 
   return (
-    <div className="flex min-h-screen flex-col bg-canvas">
-      <AppHeader
-        aiConfig={aiConfig}
-        onAccountChange={(next) => setAiConfig(next)}
-      />
+    <div className="flex min-h-full flex-col bg-canvas">
+      <AppHeader />
 
       <main
         id="main-content"
@@ -58,14 +44,14 @@ export default function PrivacyPage() {
             <ShieldCheck className="h-6 w-6 shrink-0 text-accent-text" aria-hidden="true" />
             <span>{t.privacy.title}</span>
           </h1>
-          <p className="mt-2 text-sm leading-relaxed text-ink-secondary">
+          <p className="mt-1.5 text-sm text-ink-secondary">
             {t.privacy.subtitle}
           </p>
 
-          <div className="mt-7 space-y-6 border-t border-border-subtle pt-6">
+          <div className="mt-6 space-y-5 border-t border-border-subtle pt-5">
             {sections.map((sec) => (
-              <section key={sec.title} className="space-y-1.5">
-                <h2 className="text-base font-semibold text-ink">
+              <section key={sec.title} className="space-y-1">
+                <h2 className="text-sm font-semibold text-ink sm:text-base">
                   {sec.title}
                 </h2>
                 <p className="text-sm leading-relaxed text-ink-secondary">
@@ -75,7 +61,7 @@ export default function PrivacyPage() {
             ))}
           </div>
 
-          <div className="mt-8 border-t border-border-subtle pt-5">
+          <div className="mt-7 border-t border-border-subtle pt-5">
             <Link
               to="/settings"
               className="inline-flex min-h-10 items-center rounded-[6px] border border-accent-border bg-accent-soft px-4 py-2 text-sm font-medium text-accent-text transition-colors hover:bg-accent-soft-hover"

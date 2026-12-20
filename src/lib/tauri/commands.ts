@@ -21,7 +21,20 @@ import type {
 } from '@/lib/storage/repository';
 
 export const GITHUB_ISSUES_URL = 'https://github.com/Sagemtc/Lektio/issues';
+export const GITHUB_RELEASES_URL = 'https://github.com/Sagemtc/Lektio/releases';
 export const GEMINI_KEY_URL = 'https://aistudio.google.com/apikey';
+
+export interface UpdateCheckResult {
+  currentVersion: string;
+  latestVersion: string;
+  updateAvailable: boolean;
+  releaseUrl: string;
+  releaseNotes: string | null;
+  assetName: string | null;
+  downloadUrl: string | null;
+  canAutoInstall: boolean;
+  willRestart: boolean;
+}
 
 export interface DesktopAiAccountStatus {
   aiConfigured: boolean;
@@ -224,4 +237,19 @@ export async function dbImportData(
 
 export async function dbClearAllData(): Promise<void> {
   return callCommand<void>('db_clear_all_data');
+}
+
+export async function getAppVersion(): Promise<string> {
+  return callCommand<string>('get_app_version');
+}
+
+export async function checkForUpdates(): Promise<UpdateCheckResult> {
+  return callCommand<UpdateCheckResult>('check_for_updates');
+}
+
+export async function installUpdate(
+  downloadUrl: string,
+  assetName: string
+): Promise<void> {
+  return callCommand<void>('install_update', { downloadUrl, assetName });
 }

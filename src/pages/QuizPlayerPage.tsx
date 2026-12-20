@@ -8,6 +8,7 @@ import {
   ExternalLink,
   Info,
   Loader2,
+  SkipForward,
 } from 'lucide-react';
 import { useI18n } from '@/components/AppProviders';
 import { FeedbackPanel } from '@/components/quiz/FeedbackPanel';
@@ -21,6 +22,7 @@ import {
 import { findFallbackSourceExcerpt } from '@/lib/quiz/sources';
 import type { LearningCollection } from '@/lib/schemas/document';
 import type {
+  Difficulty,
   GradingResult,
   QuizQuestion,
   QuizSession,
@@ -32,7 +34,22 @@ import {
   gradeShortAnswer,
   openExternalUrl,
 } from '@/lib/tauri/commands';
-import { deterministicShuffle, formatDuration } from '@/lib/utils';
+import { cn, deterministicShuffle, formatDuration } from '@/lib/utils';
+
+const DIFFICULTY_STYLES: Record<Difficulty, string> = {
+  easy: 'border-correct-border bg-correct-bg text-correct',
+  medium: 'border-partial-border bg-partial-bg text-partial',
+  hard: 'border-incorrect-border bg-incorrect-bg text-incorrect',
+};
+
+function makeSkippedResult(): GradingResult {
+  return {
+    status: 'skipped',
+    score: 0,
+    feedback: '',
+    evaluatedBy: 'deterministic',
+  };
+}
 
 function hasProvidedAnswer(q: QuizQuestion, ans?: UserAnswer): boolean {
   if (!ans) return false;
@@ -72,8 +89,10 @@ export default function QuizPlayerPage() {
   const [isFinishingExam, setIsFinishingExam] = useState(false);
   const [gradeError, setGradeError] = useState<string | null>(null);
   const questionHeadingRef = useRef<HTMLHeadingElement>(null);
+  const isCompletingRef = useRef(false);
 
   useEffect(() => {
+    isCompletingRef.current = false;
     if (!quizId) return;
     storageRepo
       .getQuiz(quizId)
@@ -98,8 +117,11 @@ export default function QuizPlayerPage() {
   useEffect(() => {
     if (!activeQuizId || quizStatus !== 'in_progress') return;
     const interval = setInterval(() => {
+      if (isCompletingRef.current) return;
       setQuiz((prev) => {
-        if (!prev || prev.status !== 'in_progress') return prev;
+        if (!prev || prev.status !== 'in_progress' || isCompletingRef.current) {
+          return prev;
+        }
         const next: QuizSession = {
           ...prev,
           elapsedSeconds: prev.elapsedSeconds + 5,
@@ -134,6 +156,12 @@ export default function QuizPlayerPage() {
       if (!prev) return prev;
       const q = prev.questions[prev.currentIndex];
       if (!q) return prev;
+
+      const nextResults = { ...prev.results };
+      if (prev.mode === 'exam' && nextResults[q.id]?.status === 'skipped') {
+        delete nextResults[q.id];
+      }
+
       const updated: QuizSession = {
         ...prev,
         updatedAt: new Date().toISOString(),
@@ -141,6 +169,7 @@ export default function QuizPlayerPage() {
           ...prev.answers,
           [q.id]: nextAnswer,
         },
+        results: nextResults,
       };
       void storageRepo.saveQuiz(updated);
       return updated;
@@ -195,6 +224,13 @@ export default function QuizPlayerPage() {
     return res.result;
   };
 
+  const completeAndOpenResults = async (completed: QuizSession) => {
+    isCompletingRef.current = true;
+    setQuiz(completed);
+    await storageRepo.saveQuiz(completed);
+    navigate(`/quiz/${completed.id}/results`);
+  };
+
   const handleCheckAnswer = async () => {
     if (!quiz || !currentQuestion) return;
     setGradeError(null);
@@ -234,14 +270,14 @@ export default function QuizPlayerPage() {
   const goToIndex = async (nextIndex: number) => {
     if (!quiz) return;
     if (nextIndex >= quiz.questions.length) {
+      const now = new Date().toISOString();
       const completed: QuizSession = {
         ...quiz,
         status: 'completed',
-        completedAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
+        completedAt: now,
+        updatedAt: now,
       };
-      await storageRepo.saveQuiz(completed);
-      navigate(`/quiz/${quiz.id}/results`);
+      await completeAndOpenResults(completed);
       return;
     }
 
@@ -256,16 +292,24 @@ export default function QuizPlayerPage() {
     questionHeadingRef.current?.focus();
   };
 
-  const handleFinishExam = async () => {
-    if (!quiz) return;
+  const handleFinishExam = async (sessionOverride?: QuizSession) => {
+    const targetQuiz = sessionOverride ?? quiz;
+    if (!targetQuiz) return;
     setGradeError(null);
     setIsFinishingExam(true);
 
     try {
-      const nextResults: Record<string, GradingResult> = { ...quiz.results };
-      const nextAnswers: Record<string, UserAnswer> = { ...quiz.answers };
+      const nextResults: Record<string, GradingResult> = {
+        ...targetQuiz.results,
+      };
+      const nextAnswers: Record<string, UserAnswer> = {
+        ...targetQuiz.answers,
+      };
 
-      for (const q of quiz.questions) {
+      for (const q of targetQuiz.questions) {
+        if (nextResults[q.id]?.status === 'skipped') {
+          continue;
+        }
         const ans =
           nextAnswers[q.id] ??
           (q.type === 'ordering'
@@ -275,21 +319,28 @@ export default function QuizPlayerPage() {
                   deterministicShuffle(q.orderingItems, `${q.id}-order`),
               }
             : {});
+
+        if (q.type !== 'ordering' && !hasProvidedAnswer(q, ans)) {
+          nextResults[q.id] = makeSkippedResult();
+          continue;
+        }
+
         nextAnswers[q.id] = ans;
-        nextResults[q.id] = await evaluateQuestion(q, ans, quiz);
+        nextResults[q.id] = await evaluateQuestion(q, ans, targetQuiz);
       }
 
+      const now = new Date().toISOString();
       const completed: QuizSession = {
-        ...quiz,
+        ...targetQuiz,
         status: 'completed',
-        completedAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
+        completedAt: now,
+        updatedAt: now,
         answers: nextAnswers,
         results: nextResults,
       };
-      await storageRepo.saveQuiz(completed);
-      navigate(`/quiz/${quiz.id}/results`);
+      await completeAndOpenResults(completed);
     } catch (err) {
+      isCompletingRef.current = false;
       setGradeError(
         err instanceof Error ? err.message : 'Failed to grade exam.'
       );
@@ -297,9 +348,67 @@ export default function QuizPlayerPage() {
     }
   };
 
+  const handleSkipQuestion = async () => {
+    if (!quiz || !currentQuestion) return;
+    setGradeError(null);
+
+    const nextAnswers = { ...quiz.answers };
+    delete nextAnswers[currentQuestion.id];
+
+    const nextResults: Record<string, GradingResult> = {
+      ...quiz.results,
+      [currentQuestion.id]: makeSkippedResult(),
+    };
+
+    const now = new Date().toISOString();
+    const isLastQuestion = quiz.currentIndex >= quiz.questions.length - 1;
+
+    if (quiz.mode === 'exam') {
+      const updated: QuizSession = {
+        ...quiz,
+        updatedAt: now,
+        currentIndex: isLastQuestion ? quiz.currentIndex : quiz.currentIndex + 1,
+        answers: nextAnswers,
+        results: nextResults,
+      };
+      if (isLastQuestion) {
+        await handleFinishExam(updated);
+        return;
+      }
+      setQuiz(updated);
+      await storageRepo.saveQuiz(updated);
+      questionHeadingRef.current?.focus();
+      return;
+    }
+
+    if (isLastQuestion) {
+      const completed: QuizSession = {
+        ...quiz,
+        status: 'completed',
+        completedAt: now,
+        updatedAt: now,
+        answers: nextAnswers,
+        results: nextResults,
+      };
+      await completeAndOpenResults(completed);
+      return;
+    }
+
+    const updated: QuizSession = {
+      ...quiz,
+      currentIndex: quiz.currentIndex + 1,
+      updatedAt: now,
+      answers: nextAnswers,
+      results: nextResults,
+    };
+    setQuiz(updated);
+    await storageRepo.saveQuiz(updated);
+    questionHeadingRef.current?.focus();
+  };
+
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-canvas text-sm text-ink-secondary">
+      <div className="flex min-h-full items-center justify-center bg-canvas text-sm text-ink-secondary">
         {t.quiz.loadingSession}
       </div>
     );
@@ -337,7 +446,7 @@ export default function QuizPlayerPage() {
   const canSubmitCurrent = hasProvidedAnswer(currentQuestion, currentAnswer);
 
   return (
-    <div className="min-h-screen bg-canvas">
+    <div className="min-h-full bg-canvas">
       <header className="border-b border-border-subtle bg-surface">
         <div className="mx-auto flex max-w-4xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
@@ -400,17 +509,15 @@ export default function QuizPlayerPage() {
         )}
 
         <article className="rounded-[8px] border border-border-subtle bg-surface p-5 sm:p-8">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle pb-3.5">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-xs text-ink-muted">
-              <span className="font-medium text-accent-text">
-                {t.quiz.types[currentQuestion.type]},
-              </span>
-              <span className="capitalize">
-                {currentQuestion.difficulty}
-                {currentQuestion.topic ? ',' : ''}
-              </span>
-              {currentQuestion.topic && <span>{currentQuestion.topic}</span>}
-            </div>
+          <div className="flex items-center justify-between gap-2 border-b border-border-subtle pb-3.5">
+            <span
+              className={cn(
+                'inline-flex items-center rounded-[5px] border px-2 py-0.5 font-mono text-xs font-medium',
+                DIFFICULTY_STYLES[currentQuestion.difficulty]
+              )}
+            >
+              {t.quiz.difficulty[currentQuestion.difficulty]}
+            </span>
             <span className="font-mono text-xs text-ink-muted">
               {formatDuration(quiz.elapsedSeconds)}
             </span>
@@ -453,7 +560,7 @@ export default function QuizPlayerPage() {
               </div>
               <button
                 type="button"
-                onClick={handleCheckAnswer}
+                onClick={() => void handleCheckAnswer()}
                 className="rounded-[5px] border border-incorrect bg-surface px-2.5 py-1 text-xs font-semibold"
               >
                 {t.common.retry}
@@ -463,28 +570,41 @@ export default function QuizPlayerPage() {
 
           {quiz.mode === 'practice' ? (
             !currentResult && (
-              <div className="mt-6 flex items-center justify-between gap-3 border-t border-border-subtle pt-5">
+              <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle pt-5">
                 <span className="font-mono text-xs text-ink-muted">
                   {interpolate(t.quiz.checkedCount, {
                     done: answeredCount,
                     total,
                   })}
                 </span>
-                <button
-                  type="button"
-                  disabled={!canSubmitCurrent || isChecking}
-                  onClick={handleCheckAnswer}
-                  className="inline-flex min-h-11 items-center gap-2 rounded-[6px] bg-accent-solid px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-accent-solid-hover disabled:cursor-not-allowed disabled:opacity-45"
-                >
-                  {isChecking ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                      <span>{t.quiz.evaluating}</span>
-                    </>
-                  ) : (
-                    <span>{t.quiz.checkAnswer}</span>
-                  )}
-                </button>
+
+                <div className="flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    disabled={isChecking}
+                    onClick={() => void handleSkipQuestion()}
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-[6px] border border-border-strong bg-surface px-4 py-2 text-sm font-medium text-ink-secondary transition-colors hover:bg-subtle hover:text-ink disabled:cursor-not-allowed disabled:opacity-45"
+                  >
+                    <SkipForward className="h-4 w-4" aria-hidden="true" />
+                    <span>{t.quiz.skip}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={!canSubmitCurrent || isChecking}
+                    onClick={() => void handleCheckAnswer()}
+                    className="inline-flex min-h-11 items-center gap-2 rounded-[6px] bg-accent-solid px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-accent-solid-hover disabled:cursor-not-allowed disabled:opacity-45"
+                  >
+                    {isChecking ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                        <span>{t.quiz.evaluating}</span>
+                      </>
+                    ) : (
+                      <span>{t.quiz.checkAnswer}</span>
+                    )}
+                  </button>
+                </div>
               </div>
             )
           ) : (
@@ -492,42 +612,54 @@ export default function QuizPlayerPage() {
               <button
                 type="button"
                 disabled={quiz.currentIndex === 0 || isFinishingExam}
-                onClick={() => goToIndex(quiz.currentIndex - 1)}
+                onClick={() => void goToIndex(quiz.currentIndex - 1)}
                 className="inline-flex min-h-10 items-center gap-1.5 rounded-[6px] border border-border-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-subtle disabled:opacity-40"
               >
                 <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                 <span>{t.quiz.previous}</span>
               </button>
 
-              {isLast ? (
+              <div className="flex items-center gap-2.5">
                 <button
                   type="button"
                   disabled={isFinishingExam}
-                  onClick={handleFinishExam}
-                  className="inline-flex min-h-11 items-center gap-2 rounded-[6px] bg-accent-solid px-5 py-2.5 text-sm font-medium text-white hover:bg-accent-solid-hover disabled:opacity-50"
+                  onClick={() => void handleSkipQuestion()}
+                  className="inline-flex min-h-10 items-center gap-1.5 rounded-[6px] border border-border-strong bg-surface px-3.5 py-2 text-sm font-medium text-ink-secondary hover:bg-subtle hover:text-ink disabled:opacity-40"
                 >
-                  {isFinishingExam ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                      <span>{t.quiz.gradingExam}</span>
-                    </>
-                  ) : (
-                    <>
-                      <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                      <span>{t.quiz.finishExam}</span>
-                    </>
-                  )}
+                  <SkipForward className="h-4 w-4" aria-hidden="true" />
+                  <span>{t.quiz.skip}</span>
                 </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => goToIndex(quiz.currentIndex + 1)}
-                  className="inline-flex min-h-10 items-center gap-1.5 rounded-[6px] bg-accent-solid px-4 py-2 text-sm font-medium text-white hover:bg-accent-solid-hover"
-                >
-                  <span>{t.quiz.next}</span>
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </button>
-              )}
+
+                {isLast ? (
+                  <button
+                    type="button"
+                    disabled={isFinishingExam}
+                    onClick={() => void handleFinishExam()}
+                    className="inline-flex min-h-11 items-center gap-2 rounded-[6px] bg-accent-solid px-5 py-2.5 text-sm font-medium text-white hover:bg-accent-solid-hover disabled:opacity-50"
+                  >
+                    {isFinishingExam ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                        <span>{t.quiz.gradingExam}</span>
+                      </>
+                    ) : (
+                      <>
+                        <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                        <span>{t.quiz.finishExam}</span>
+                      </>
+                    )}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => void goToIndex(quiz.currentIndex + 1)}
+                    className="inline-flex min-h-10 items-center gap-1.5 rounded-[6px] bg-accent-solid px-4 py-2 text-sm font-medium text-white hover:bg-accent-solid-hover"
+                  >
+                    <span>{t.quiz.next}</span>
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
             </div>
           )}
         </article>
@@ -543,21 +675,21 @@ export default function QuizPlayerPage() {
               collection
             )}
             isLastQuestion={isLast}
-            onNext={() => goToIndex(quiz.currentIndex + 1)}
+            onNext={() => void goToIndex(quiz.currentIndex + 1)}
           />
         )}
 
-        <div className="mt-6 flex flex-col items-center justify-between gap-2 text-xs text-ink-muted sm:flex-row">
+        <div className="mt-5 flex flex-col items-center justify-between gap-2 text-xs text-ink-muted sm:flex-row">
           <span>
             {quiz.generatedBy === 'gemini' ? t.quiz.aiDisclosureNote : ''}
           </span>
           <button
             type="button"
             onClick={() => void openExternalUrl(GITHUB_ISSUES_URL)}
-            className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 font-medium text-ink-secondary transition-colors hover:text-accent-text hover:underline"
+            className="inline-flex shrink-0 cursor-pointer items-center gap-1 font-medium text-ink-secondary transition-colors hover:text-accent-text hover:underline"
           >
             <span>{t.feedback.triggerQuestion}</span>
-            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+            <ExternalLink className="h-3 w-3" aria-hidden="true" />
           </button>
         </div>
       </main>

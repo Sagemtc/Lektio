@@ -13,43 +13,32 @@ import {
   Loader2,
   Lock,
   PenLine,
+  RotateCcw,
   Trash2,
   Upload,
 } from 'lucide-react';
 import { AppHeader } from '@/components/AppHeader';
-import { useI18n } from '@/components/AppProviders';
+import {
+  useAiAccount,
+  useI18n,
+  useSessionDraft,
+} from '@/components/AppProviders';
 import { SiteFooter } from '@/components/SiteFooter';
 import { createDemoQuizSession } from '@/lib/demo/sample-data';
 import { interpolate } from '@/lib/i18n';
 import type { QuizLanguagePreference } from '@/lib/i18n/types';
 import type { LearningCollection, ProcessedDocument } from '@/lib/schemas/document';
-import type {
-  QuestionType,
-  QuizDifficultyConfig,
-  QuizMode,
-  QuizSession,
-} from '@/lib/schemas/quiz';
+import type { QuestionType, QuizSession } from '@/lib/schemas/quiz';
+import { ALL_QUESTION_TYPES } from '@/lib/session/draft';
 import { storageRepo } from '@/lib/storage/tauri-sqlite';
 import {
   generateQuiz,
-  getAiAccountStatus,
   isTauriRuntime,
   parseDocumentFiles,
   parseDocumentPaths,
-  type DesktopAiAccountStatus,
   type IncomingDocumentFile,
 } from '@/lib/tauri/commands';
 import { cn, formatBytes } from '@/lib/utils';
-
-const ALL_TYPES: QuestionType[] = [
-  'single_choice',
-  'multiple_select',
-  'true_false',
-  'short_answer',
-  'fill_in_blank',
-  'matching',
-  'ordering',
-];
 
 const DIALOG_EXTENSIONS = [
   'pdf',
@@ -70,67 +59,67 @@ export default function NewSessionPage() {
   const existingCollectionId = searchParams.get('collectionId');
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { preferredQuizLanguage, t } = useI18n();
+  const { aiConfig } = useAiAccount();
+  const { draft, updateDraft, resetDraft, hasDraft } = useSessionDraft();
 
-  const [aiConfig, setAiConfig] = useState<DesktopAiAccountStatus | null>(null);
   const [accountDialogOpen, setAccountDialogOpen] = useState(false);
-
-  const [sourceMode, setSourceMode] = useState<'documents' | 'topic'>(
-    'documents'
-  );
-  const [collectionId, setCollectionId] = useState<string | null>(
-    existingCollectionId
-  );
-  const [collectionTitle, setCollectionTitle] = useState('');
-  const [documents, setDocuments] = useState<ProcessedDocument[]>([]);
-  const [selectedDocIds, setSelectedDocIds] = useState<string[]>([]);
-  const [studyPrompt, setStudyPrompt] = useState('');
-  const [teacherNotes, setTeacherNotes] = useState('');
-
   const [isDragging, setIsDragging] = useState(false);
   const [uploadingCount, setUploadingCount] = useState(0);
   const [uploadErrors, setUploadErrors] = useState<
     Array<{ filename: string; error: string }>
   >([]);
-
-  const [questionCount, setQuestionCount] = useState(8);
-  const [difficulty, setDifficulty] = useState<QuizDifficultyConfig>('mixed');
-  const [mode, setMode] = useState<QuizMode>('practice');
-  const [smartMix, setSmartMix] = useState(true);
-  const [questionTypes, setQuestionTypes] = useState<QuestionType[]>(ALL_TYPES);
-  const [focusTopics, setFocusTopics] = useState<string[]>([]);
-  const [customFocus, setCustomFocus] = useState('');
-  const [customQuizLanguage, setCustomQuizLanguage] =
-    useState<QuizLanguagePreference | null>(null);
-  const language = customQuizLanguage ?? preferredQuizLanguage;
-
   const [isGenerating, setIsGenerating] = useState(false);
   const [generateError, setGenerateError] = useState<string | null>(null);
+
+  const {
+    sourceMode,
+    collectionId,
+    loadedFromCollectionId,
+    collectionTitle,
+    documents,
+    selectedDocIds,
+    studyPrompt,
+    teacherNotes,
+    questionCount,
+    difficulty,
+    mode,
+    smartMix,
+    questionTypes,
+    focusTopics,
+    customFocus,
+    customQuizLanguage,
+  } = draft;
+
+  const language = customQuizLanguage ?? preferredQuizLanguage;
 
   useEffect(() => {
     document.title = t.newSession.pageTitle;
   }, [t.newSession.pageTitle]);
 
   useEffect(() => {
-    getAiAccountStatus()
-      .then((d) => setAiConfig(d))
-      .catch(() => setAiConfig(null));
-  }, []);
-
-  useEffect(() => {
     if (!existingCollectionId) return;
+    if (loadedFromCollectionId === existingCollectionId) return;
+
+    let cancelled = false;
     storageRepo.getCollection(existingCollectionId).then((col) => {
-      if (!col) return;
-      setCollectionId(col.id);
-      setCollectionTitle(col.title);
-      setDocuments(col.documents);
-      setSelectedDocIds(col.documents.map((d) => d.id));
-      setStudyPrompt(col.studyPrompt ?? '');
-      setTeacherNotes(col.teacherNotes ?? '');
-      if (col.documents.length === 0 && col.studyPrompt) {
-        setSourceMode('topic');
-      }
+      if (cancelled || !col) return;
+      updateDraft({
+        collectionId: col.id,
+        loadedFromCollectionId: col.id,
+        collectionTitle: col.title,
+        documents: col.documents,
+        selectedDocIds: col.documents.map((d) => d.id),
+        studyPrompt: col.studyPrompt ?? '',
+        teacherNotes: col.teacherNotes ?? '',
+        sourceMode:
+          col.documents.length === 0 && col.studyPrompt ? 'topic' : 'documents',
+      });
     });
-  }, [existingCollectionId]);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [existingCollectionId, loadedFromCollectionId, updateDraft]);
 
   const applyParsedDocuments = useCallback(
     (
@@ -141,20 +130,22 @@ export default function NewSessionPage() {
         setUploadErrors(errors);
       }
       if (parsedDocs.length > 0) {
-        setDocuments((prev) => [...prev, ...parsedDocs]);
-        setSelectedDocIds((prev) => [
+        updateDraft((prev) => ({
           ...prev,
-          ...parsedDocs.map((d) => d.id),
-        ]);
-        setCollectionTitle((prevTitle) => {
-          if (prevTitle.trim()) return prevTitle;
-          return parsedDocs[0].filename
-            .replace(/\.[^.]+$/, '')
-            .replace(/[_-]+/g, ' ');
-        });
+          documents: [...prev.documents, ...parsedDocs],
+          selectedDocIds: [
+            ...prev.selectedDocIds,
+            ...parsedDocs.map((d) => d.id),
+          ],
+          collectionTitle: prev.collectionTitle.trim()
+            ? prev.collectionTitle
+            : parsedDocs[0].filename
+                .replace(/\.[^.]+$/, '')
+                .replace(/[_-]+/g, ' '),
+        }));
       }
     },
-    []
+    [updateDraft]
   );
 
   const handleFilePaths = useCallback(
@@ -249,6 +240,15 @@ export default function NewSessionPage() {
     fileInputRef.current?.click();
   };
 
+  const handleStartOver = () => {
+    resetDraft();
+    setUploadErrors([]);
+    setGenerateError(null);
+    if (existingCollectionId) {
+      navigate('/new', { replace: true });
+    }
+  };
+
   const availableTopics = Array.from(
     new Set(
       documents
@@ -258,32 +258,46 @@ export default function NewSessionPage() {
   ).slice(0, 18);
 
   const removeDocument = (docId: string) => {
-    setDocuments((prev) => prev.filter((d) => d.id !== docId));
-    setSelectedDocIds((prev) => prev.filter((id) => id !== docId));
+    updateDraft((prev) => ({
+      ...prev,
+      documents: prev.documents.filter((d) => d.id !== docId),
+      selectedDocIds: prev.selectedDocIds.filter((id) => id !== docId),
+    }));
   };
 
   const toggleDocSelection = (docId: string) => {
-    setSelectedDocIds((prev) =>
-      prev.includes(docId)
-        ? prev.filter((id) => id !== docId)
-        : [...prev, docId]
-    );
+    updateDraft((prev) => ({
+      ...prev,
+      selectedDocIds: prev.selectedDocIds.includes(docId)
+        ? prev.selectedDocIds.filter((id) => id !== docId)
+        : [...prev.selectedDocIds, docId],
+    }));
   };
 
   const toggleTopic = (topic: string) => {
-    setFocusTopics((prev) =>
-      prev.includes(topic)
-        ? prev.filter((tItem) => tItem !== topic)
-        : [...prev, topic]
-    );
+    updateDraft((prev) => ({
+      ...prev,
+      focusTopics: prev.focusTopics.includes(topic)
+        ? prev.focusTopics.filter((tItem) => tItem !== topic)
+        : [...prev.focusTopics, topic],
+    }));
   };
 
   const toggleQuestionType = (qt: QuestionType) => {
-    setQuestionTypes((prev) => {
-      if (prev.includes(qt)) {
-        return prev.length > 1 ? prev.filter((item) => item !== qt) : prev;
+    updateDraft((prev) => {
+      if (prev.questionTypes.includes(qt)) {
+        return {
+          ...prev,
+          questionTypes:
+            prev.questionTypes.length > 1
+              ? prev.questionTypes.filter((item) => item !== qt)
+              : prev.questionTypes,
+        };
       }
-      return [...prev, qt];
+      return {
+        ...prev,
+        questionTypes: [...prev.questionTypes, qt],
+      };
     });
   };
 
@@ -327,7 +341,7 @@ export default function NewSessionPage() {
     try {
       const now = new Date().toISOString();
       const savedColId = collectionId || crypto.randomUUID();
-      const selectedTypes = smartMix ? ALL_TYPES : questionTypes;
+      const selectedTypes = smartMix ? ALL_QUESTION_TYPES : questionTypes;
 
       if (forceDemo) {
         const tempCol: LearningCollection = {
@@ -352,6 +366,7 @@ export default function NewSessionPage() {
         });
         await storageRepo.saveCollection(tempCol);
         await storageRepo.saveQuiz(demoQuiz);
+        resetDraft();
         navigate(`/quiz/${demoQuiz.id}`);
         return;
       }
@@ -423,6 +438,7 @@ export default function NewSessionPage() {
         elapsedSeconds: 0,
       };
       await storageRepo.saveQuiz(quiz);
+      resetDraft();
       navigate(`/quiz/${quiz.id}`);
     } catch (err) {
       const msg =
@@ -436,11 +452,9 @@ export default function NewSessionPage() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-canvas">
+    <div className="flex min-h-full flex-col bg-canvas">
       <AppHeader
-        aiConfig={aiConfig}
         onAccountChange={(next) => {
-          setAiConfig(next);
           if (next.aiConfigured) setGenerateError(null);
         }}
         externalDialogOpen={accountDialogOpen}
@@ -451,19 +465,32 @@ export default function NewSessionPage() {
         id="main-content"
         className="mx-auto w-full max-w-4xl flex-1 px-4 py-8 sm:px-6 sm:py-10"
       >
-        <div className="border-b border-border-subtle pb-5">
-          <p className="font-mono text-xs uppercase tracking-wider text-ink-muted">
-            {t.newSession.eyebrow}
-          </p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
-            {t.newSession.heading}
-          </h1>
-          <p className="mt-1.5 text-sm text-ink-secondary">
-            {t.newSession.subtitle}
-          </p>
+        <div className="flex flex-wrap items-end justify-between gap-3 border-b border-border-subtle pb-5">
+          <div>
+            <p className="font-mono text-xs uppercase tracking-wider text-ink-muted">
+              {t.newSession.eyebrow}
+            </p>
+            <h1 className="mt-1 text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
+              {t.newSession.heading}
+            </h1>
+            <p className="mt-1 text-sm text-ink-secondary">
+              {t.newSession.subtitle}
+            </p>
+          </div>
+
+          {hasDraft && (
+            <button
+              type="button"
+              onClick={handleStartOver}
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-[6px] border border-border-strong bg-surface px-3 py-1.5 text-xs font-medium text-ink-secondary transition-colors hover:bg-subtle hover:text-ink"
+            >
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{t.newSession.startOver}</span>
+            </button>
+          )}
         </div>
 
-        <div className="mt-8 space-y-8">
+        <div className="mt-7 space-y-6">
           <section
             aria-labelledby="upload-heading"
             className="rounded-[8px] border border-border-subtle bg-surface p-5 sm:p-6"
@@ -484,7 +511,7 @@ export default function NewSessionPage() {
                 type="button"
                 aria-pressed={!isTopicMode}
                 onClick={() => {
-                  setSourceMode('documents');
+                  updateDraft({ sourceMode: 'documents' });
                   setGenerateError(null);
                 }}
                 className={cn(
@@ -513,7 +540,7 @@ export default function NewSessionPage() {
                       {t.newSession.modeDocumentsBadge}
                     </span>
                   </span>
-                  <span className="mt-0.5 block text-xs leading-relaxed text-ink-secondary">
+                  <span className="mt-0.5 block text-xs text-ink-secondary">
                     {t.newSession.modeDocumentsDesc}
                   </span>
                 </span>
@@ -529,7 +556,7 @@ export default function NewSessionPage() {
                 type="button"
                 aria-pressed={isTopicMode}
                 onClick={() => {
-                  setSourceMode('topic');
+                  updateDraft({ sourceMode: 'topic' });
                   setGenerateError(null);
                 }}
                 className={cn(
@@ -553,7 +580,7 @@ export default function NewSessionPage() {
                   <span className="block text-sm font-semibold text-ink">
                     {t.newSession.modeTopicTitle}
                   </span>
-                  <span className="mt-0.5 block text-xs leading-relaxed text-ink-secondary">
+                  <span className="mt-0.5 block text-xs text-ink-secondary">
                     {t.newSession.modeTopicDesc}
                   </span>
                 </span>
@@ -582,17 +609,17 @@ export default function NewSessionPage() {
                     }
                   }}
                   className={cn(
-                    'mt-4 rounded-[8px] border border-dashed p-6 text-center transition-colors sm:p-8',
+                    'mt-4 rounded-[8px] border border-dashed p-6 text-center transition-colors',
                     isDragging
                       ? 'border-accent-border bg-accent-soft'
                       : 'border-border-strong bg-canvas'
                   )}
                 >
                   <Upload
-                    className="mx-auto h-6 w-6 text-accent-text"
+                    className="mx-auto h-5 w-5 text-accent-text"
                     aria-hidden="true"
                   />
-                  <p className="mt-2.5 text-sm font-medium text-ink">
+                  <p className="mt-2 text-sm font-medium text-ink">
                     {t.newSession.dropzoneTitle}
                   </p>
                   <p className="mt-1 font-mono text-xs text-ink-muted">
@@ -618,7 +645,7 @@ export default function NewSessionPage() {
                     type="button"
                     onClick={() => void handleSelectFilesClick()}
                     disabled={uploadingCount > 0}
-                    className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-[6px] border border-border-strong bg-surface px-4 py-2 text-sm font-medium text-ink transition-colors hover:bg-subtle disabled:opacity-50"
+                    className="mt-3.5 inline-flex min-h-10 items-center gap-2 rounded-[6px] border border-border-strong bg-surface px-4 py-2 text-sm font-medium text-ink transition-colors hover:bg-subtle disabled:opacity-50"
                   >
                     {uploadingCount > 0 ? (
                       <>
@@ -635,35 +662,19 @@ export default function NewSessionPage() {
                   </button>
 
                   {uploadingCount > 0 && (
-                    <div className="mx-auto mt-4 max-w-xs">
+                    <div className="mx-auto mt-3 max-w-xs">
                       <progress
                         className="lektio-progress"
                         aria-label={t.newSession.processingProgressAria}
                       />
                     </div>
                   )}
-
-                  <div className="mx-auto mt-4 flex max-w-xl items-start gap-2 rounded-[6px] border border-border-subtle bg-surface px-3 py-2.5 text-left text-[11px] leading-relaxed text-ink-secondary">
-                    <Lock
-                      className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent-text"
-                      aria-hidden="true"
-                    />
-                    <span>
-                      {t.newSession.uploadDataNote}{' '}
-                      <Link
-                        to="/privacy"
-                        className="font-medium text-accent-text underline"
-                      >
-                        {t.newSession.privacyLink}
-                      </Link>
-                    </span>
-                  </div>
                 </div>
 
                 {uploadErrors.length > 0 && (
                   <div
                     role="alert"
-                    className="mt-4 space-y-2 rounded-[6px] border border-incorrect-border bg-incorrect-bg p-3.5 text-sm text-incorrect"
+                    className="mt-4 space-y-1.5 rounded-[6px] border border-incorrect-border bg-incorrect-bg p-3 text-sm text-incorrect"
                   >
                     {uploadErrors.map((err, i) => (
                       <div key={i} className="flex items-start gap-2">
@@ -690,9 +701,11 @@ export default function NewSessionPage() {
                         id="collection-title"
                         type="text"
                         value={collectionTitle}
-                        onChange={(e) => setCollectionTitle(e.target.value)}
+                        onChange={(e) =>
+                          updateDraft({ collectionTitle: e.target.value })
+                        }
                         placeholder={t.newSession.collectionTitlePlaceholder}
-                        className="mt-1.5 min-h-11 w-full rounded-[6px] border border-border-strong bg-surface px-3.5 py-2 text-sm text-ink"
+                        className="mt-1.5 min-h-10 w-full rounded-[6px] border border-border-strong bg-surface px-3.5 py-2 text-sm text-ink"
                       />
                     </div>
 
@@ -727,10 +740,10 @@ export default function NewSessionPage() {
                                     {doc.filename}
                                   </p>
                                   <p className="font-mono text-xs text-ink-muted">
-                                    {formatBytes(doc.sizeBytes)},{' '}
+                                    {formatBytes(doc.sizeBytes)} ·{' '}
                                     {doc.wordCount.toLocaleString()} {t.common.words}
                                     {doc.pageCount
-                                      ? `, ${doc.pageCount} ${t.common.pages}`
+                                      ? ` · ${doc.pageCount} ${t.common.pages}`
                                       : ''}
                                   </p>
                                 </div>
@@ -758,7 +771,7 @@ export default function NewSessionPage() {
                 )}
               </>
             ) : (
-              <div className="mt-4 space-y-4 rounded-[8px] border border-border-subtle bg-canvas p-4 sm:p-5">
+              <div className="mt-4 space-y-4 rounded-[8px] border border-border-subtle bg-canvas p-4">
                 <div>
                   <label
                     htmlFor="topic-collection-title"
@@ -771,9 +784,11 @@ export default function NewSessionPage() {
                     name="collectionTitle"
                     type="text"
                     value={collectionTitle}
-                    onChange={(e) => setCollectionTitle(e.target.value)}
+                    onChange={(e) =>
+                      updateDraft({ collectionTitle: e.target.value })
+                    }
                     placeholder={t.newSession.topicTitlePlaceholder}
-                    className="mt-1.5 min-h-11 w-full rounded-[6px] border border-border-strong bg-surface px-3.5 py-2 text-sm text-ink"
+                    className="mt-1.5 min-h-10 w-full rounded-[6px] border border-border-strong bg-surface px-3.5 py-2 text-sm text-ink"
                   />
                 </div>
 
@@ -786,22 +801,24 @@ export default function NewSessionPage() {
                   </label>
                   <p
                     id="study-topic-hint"
-                    className="mt-1 text-xs leading-relaxed text-ink-secondary"
+                    className="mt-0.5 text-xs text-ink-muted"
                   >
                     {t.newSession.studyPromptHint}
                   </p>
                   <textarea
                     id="study-topic-prompt"
                     name="studyPrompt"
-                    rows={4}
+                    rows={3}
                     maxLength={4000}
                     aria-describedby="study-topic-hint"
                     value={studyPrompt}
-                    onChange={(e) => setStudyPrompt(e.target.value)}
+                    onChange={(e) =>
+                      updateDraft({ studyPrompt: e.target.value })
+                    }
                     placeholder={t.newSession.studyPromptPlaceholder}
-                    className="mt-2 min-h-[7rem] w-full resize-y rounded-[6px] border border-border-strong bg-surface px-3.5 py-2.5 text-sm leading-relaxed text-ink"
+                    className="mt-2 min-h-[5.5rem] w-full resize-y rounded-[6px] border border-border-strong bg-surface px-3.5 py-2 text-sm text-ink"
                   />
-                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
                     <span className="text-xs text-ink-muted">
                       {t.newSession.topicExamplesLabel}
                     </span>
@@ -809,12 +826,15 @@ export default function NewSessionPage() {
                       <button
                         key={ex.label}
                         type="button"
-                        onClick={() => {
-                          setStudyPrompt(ex.prompt);
-                          if (!collectionTitle.trim()) {
-                            setCollectionTitle(ex.label);
-                          }
-                        }}
+                        onClick={() =>
+                          updateDraft((prev) => ({
+                            ...prev,
+                            studyPrompt: ex.prompt,
+                            collectionTitle: prev.collectionTitle.trim()
+                              ? prev.collectionTitle
+                              : ex.label,
+                          }))
+                        }
                         className="rounded-[5px] border border-border-subtle bg-surface px-2.5 py-1 text-xs text-ink-secondary transition-colors hover:border-border-strong hover:text-ink"
                       >
                         {ex.label}
@@ -825,7 +845,7 @@ export default function NewSessionPage() {
               </div>
             )}
 
-            <div className="mt-5 border-t border-border-subtle pt-5">
+            <div className="mt-5 border-t border-border-subtle pt-4">
               <label
                 htmlFor="teacher-notes"
                 className="flex items-center gap-2 text-sm font-medium text-ink"
@@ -838,7 +858,7 @@ export default function NewSessionPage() {
               </label>
               <p
                 id="teacher-notes-hint"
-                className="mt-1 text-xs leading-relaxed text-ink-secondary"
+                className="mt-0.5 text-xs text-ink-muted"
               >
                 {t.newSession.teacherNotesHint}
               </p>
@@ -849,71 +869,52 @@ export default function NewSessionPage() {
                 maxLength={3000}
                 aria-describedby="teacher-notes-hint"
                 value={teacherNotes}
-                onChange={(e) => setTeacherNotes(e.target.value)}
+                onChange={(e) => updateDraft({ teacherNotes: e.target.value })}
                 placeholder={t.newSession.teacherNotesPlaceholder}
-                className="mt-2 min-h-[4.75rem] w-full resize-y rounded-[6px] border border-border-strong bg-surface px-3.5 py-2 text-sm leading-relaxed text-ink"
+                className="mt-2 min-h-[4rem] w-full resize-y rounded-[6px] border border-border-strong bg-surface px-3.5 py-2 text-sm text-ink"
               />
             </div>
 
-            <div className="mt-4 space-y-3 rounded-[6px] border border-border-subtle bg-canvas p-3.5 text-xs leading-relaxed text-ink-secondary">
-              <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-                <div className="flex items-start gap-2.5">
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-border-subtle bg-canvas px-3.5 py-2.5 text-xs text-ink-secondary">
+              <div className="flex flex-wrap items-center gap-2">
+                {aiConfig?.aiConfigured ? (
                   <KeyRound
-                    className={cn(
-                      'mt-0.5 h-4 w-4 shrink-0',
-                      aiConfig?.aiConfigured ? 'text-accent-text' : 'text-partial'
-                    )}
+                    className="h-3.5 w-3.5 shrink-0 text-accent-text"
                     aria-hidden="true"
                   />
-                  <span>
-                    <strong className="text-ink">
-                      {t.newSession.aiRequirementsPrefix}
-                    </strong>{' '}
-                    {aiConfig?.aiConfigured
-                      ? interpolate(
-                          isTopicMode
-                            ? t.newSession.aiRequirementsReadyTopic
-                            : t.newSession.aiRequirementsReady,
-                          {
-                            model: aiConfig.model,
-                          }
-                        )
-                      : t.newSession.aiRequirementsMissing}
-                  </span>
-                </div>
-
-                {aiConfig && !aiConfig.aiConfigured && (
-                  <button
-                    type="button"
-                    onClick={() => setAccountDialogOpen(true)}
-                    className="min-h-9 shrink-0 self-start rounded-[6px] border border-accent-border bg-accent-soft px-3 py-1.5 text-xs font-medium text-accent-text transition-colors hover:bg-accent-soft-hover sm:self-auto"
-                  >
-                    {t.dashboard.connectAiButton}
-                  </button>
+                ) : (
+                  <Lock
+                    className="h-3.5 w-3.5 shrink-0 text-partial"
+                    aria-hidden="true"
+                  />
                 )}
-              </div>
-
-              <div className="flex items-start gap-2.5 border-t border-border-subtle pt-3">
-                <Lock
-                  className="mt-0.5 h-4 w-4 shrink-0 text-accent-text"
-                  aria-hidden="true"
-                />
                 <span>
-                  <strong className="text-ink">
-                    {t.newSession.aiNoticePrefix}
-                  </strong>{' '}
-                  {isTopicMode
-                    ? t.newSession.aiNoticeTopicBody
-                    : t.newSession.aiNoticeBody}{' '}
+                  {aiConfig?.aiConfigured
+                    ? interpolate(
+                        isTopicMode
+                          ? t.newSession.aiRequirementsReadyTopic
+                          : t.newSession.aiRequirementsReady,
+                        { model: aiConfig.model }
+                      )
+                    : t.newSession.aiRequirementsMissing}{' '}
                   <Link
                     to="/privacy"
                     className="font-medium text-accent-text underline"
                   >
                     {t.newSession.privacyLink}
                   </Link>
-                  .
                 </span>
               </div>
+
+              {aiConfig && !aiConfig.aiConfigured && (
+                <button
+                  type="button"
+                  onClick={() => setAccountDialogOpen(true)}
+                  className="min-h-8 shrink-0 rounded-[5px] border border-accent-border bg-accent-soft px-2.5 py-1 text-xs font-medium text-accent-text hover:bg-accent-soft-hover"
+                >
+                  {t.dashboard.connectAiButton}
+                </button>
+              )}
             </div>
           </section>
 
@@ -928,7 +929,7 @@ export default function NewSessionPage() {
               {t.newSession.sectionConfig}
             </h2>
 
-            <div className="mt-5 grid grid-cols-1 gap-6 sm:grid-cols-2">
+            <div className="mt-4 grid grid-cols-1 gap-5 sm:grid-cols-2">
               <div>
                 <label
                   htmlFor="question-count"
@@ -941,7 +942,7 @@ export default function NewSessionPage() {
                     <button
                       key={n}
                       type="button"
-                      onClick={() => setQuestionCount(n)}
+                      onClick={() => updateDraft({ questionCount: n })}
                       className={cn(
                         'min-h-10 rounded-[6px] border px-3 py-1.5 font-mono text-sm transition-colors',
                         questionCount === n
@@ -959,9 +960,12 @@ export default function NewSessionPage() {
                     max={25}
                     value={questionCount}
                     onChange={(e) =>
-                      setQuestionCount(
-                        Math.max(1, Math.min(25, Number(e.target.value) || 5))
-                      )
+                      updateDraft({
+                        questionCount: Math.max(
+                          1,
+                          Math.min(25, Number(e.target.value) || 5)
+                        ),
+                      })
                     }
                     aria-label={t.newSession.customCountAria}
                     className="min-h-10 w-18 rounded-[6px] border border-border-strong bg-surface px-2.5 py-1.5 font-mono text-sm text-ink"
@@ -985,7 +989,7 @@ export default function NewSessionPage() {
                     <button
                       key={val}
                       type="button"
-                      onClick={() => setDifficulty(val)}
+                      onClick={() => updateDraft({ difficulty: val })}
                       className={cn(
                         'min-h-10 rounded-[6px] border px-2 py-1.5 text-sm font-medium transition-colors',
                         difficulty === val
@@ -1003,10 +1007,10 @@ export default function NewSessionPage() {
                 <span className="block text-sm font-medium text-ink">
                   {t.newSession.learningModeLabel}
                 </span>
-                <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <div className="mt-2 grid grid-cols-2 gap-2">
                   <button
                     type="button"
-                    onClick={() => setMode('practice')}
+                    onClick={() => updateDraft({ mode: 'practice' })}
                     className={cn(
                       'rounded-[6px] border p-3 text-left transition-colors',
                       mode === 'practice'
@@ -1023,7 +1027,7 @@ export default function NewSessionPage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setMode('exam')}
+                    onClick={() => updateDraft({ mode: 'exam' })}
                     className={cn(
                       'rounded-[6px] border p-3 text-left transition-colors',
                       mode === 'exam'
@@ -1052,11 +1056,12 @@ export default function NewSessionPage() {
                   id="quiz-language"
                   value={language}
                   onChange={(e) =>
-                    setCustomQuizLanguage(
-                      e.target.value as QuizLanguagePreference
-                    )
+                    updateDraft({
+                      customQuizLanguage: e.target
+                        .value as QuizLanguagePreference,
+                    })
                   }
-                  className="mt-2 min-h-11 w-full rounded-[6px] border border-border-strong bg-surface px-3 py-2 text-sm text-ink"
+                  className="mt-2 min-h-10 w-full rounded-[6px] border border-border-strong bg-surface px-3 py-2 text-sm text-ink"
                 >
                   <option value="auto">{t.newSession.quizLangAuto}</option>
                   <option value="de">{t.newSession.quizLangDe}</option>
@@ -1068,7 +1073,7 @@ export default function NewSessionPage() {
               </div>
             </div>
 
-            <div className="mt-6 border-t border-border-subtle pt-5">
+            <div className="mt-5 border-t border-border-subtle pt-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-sm font-medium text-ink">
                   {t.newSession.questionTypesLabel}
@@ -1077,7 +1082,9 @@ export default function NewSessionPage() {
                   <input
                     type="checkbox"
                     checked={smartMix}
-                    onChange={(e) => setSmartMix(e.target.checked)}
+                    onChange={(e) =>
+                      updateDraft({ smartMix: e.target.checked })
+                    }
                     className="h-4 w-4 accent-accent-solid"
                   />
                   <span>{t.newSession.smartMixLabel}</span>
@@ -1086,7 +1093,7 @@ export default function NewSessionPage() {
 
               {!smartMix && (
                 <div className="mt-3 flex flex-wrap gap-2">
-                  {ALL_TYPES.map((qt) => {
+                  {ALL_QUESTION_TYPES.map((qt) => {
                     const active = questionTypes.includes(qt);
                     return (
                       <button
@@ -1109,7 +1116,7 @@ export default function NewSessionPage() {
               )}
             </div>
 
-            <div className="mt-6 border-t border-border-subtle pt-5">
+            <div className="mt-5 border-t border-border-subtle pt-4">
               <label
                 htmlFor="custom-focus"
                 className="block text-sm font-medium text-ink"
@@ -1117,7 +1124,7 @@ export default function NewSessionPage() {
                 {t.newSession.focusTopicsLabel}
               </label>
               {availableTopics.length > 0 && (
-                <div className="mt-2.5 flex flex-wrap gap-1.5">
+                <div className="mt-2 flex flex-wrap gap-1.5">
                   {availableTopics.map((topic) => {
                     const active = focusTopics.includes(topic);
                     return (
@@ -1142,16 +1149,16 @@ export default function NewSessionPage() {
                 id="custom-focus"
                 type="text"
                 value={customFocus}
-                onChange={(e) => setCustomFocus(e.target.value)}
+                onChange={(e) => updateDraft({ customFocus: e.target.value })}
                 placeholder={t.newSession.focusTopicsPlaceholder}
-                className="mt-2.5 min-h-11 w-full rounded-[6px] border border-border-strong bg-surface px-3.5 py-2 text-sm text-ink"
+                className="mt-2 min-h-10 w-full rounded-[6px] border border-border-strong bg-surface px-3.5 py-2 text-sm text-ink"
               />
             </div>
 
             {generateError && (
               <div
                 role="alert"
-                className="mt-5 flex flex-col justify-between gap-3 rounded-[6px] border border-incorrect-border bg-incorrect-bg p-4 text-sm text-incorrect sm:flex-row sm:items-center"
+                className="mt-5 flex flex-col justify-between gap-3 rounded-[6px] border border-incorrect-border bg-incorrect-bg p-3.5 text-sm text-incorrect sm:flex-row sm:items-center"
               >
                 <div className="flex items-start gap-2">
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
@@ -1159,7 +1166,7 @@ export default function NewSessionPage() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => handleGenerate(false)}
+                  onClick={() => void handleGenerate(false)}
                   className="min-h-9 shrink-0 rounded-[5px] border border-incorrect bg-surface px-3 py-1.5 text-xs font-semibold text-incorrect hover:bg-incorrect-bg"
                 >
                   {t.common.retry}
@@ -1195,21 +1202,21 @@ export default function NewSessionPage() {
                 )}
               </div>
 
-              <div className="flex flex-wrap items-center gap-3">
+              <div className="flex flex-wrap items-center gap-2.5">
                 {aiConfig && !aiConfig.aiConfigured && (
                   <>
                     <button
                       type="button"
                       onClick={() => setAccountDialogOpen(true)}
-                      className="inline-flex min-h-11 items-center gap-2 rounded-[6px] border border-accent-border bg-accent-soft px-4 py-2 text-sm font-medium text-accent-text transition-colors hover:bg-accent-soft-hover"
+                      className="inline-flex min-h-10 items-center gap-2 rounded-[6px] border border-accent-border bg-accent-soft px-4 py-2 text-sm font-medium text-accent-text transition-colors hover:bg-accent-soft-hover"
                     >
                       <span>{t.dashboard.connectAiButton}</span>
                     </button>
                     <button
                       type="button"
                       disabled={isGenerating || !canGenerate}
-                      onClick={() => handleGenerate(true)}
-                      className="inline-flex min-h-11 items-center gap-2 rounded-[6px] border border-partial-border bg-partial-bg px-4 py-2 text-sm font-medium text-partial transition-colors hover:opacity-90 disabled:opacity-50"
+                      onClick={() => void handleGenerate(true)}
+                      className="inline-flex min-h-10 items-center gap-2 rounded-[6px] border border-partial-border bg-partial-bg px-4 py-2 text-sm font-medium text-partial transition-colors hover:opacity-90 disabled:opacity-50"
                     >
                       <FlaskConical className="h-4 w-4" aria-hidden="true" />
                       <span>{t.newSession.generateDemo}</span>
@@ -1220,8 +1227,8 @@ export default function NewSessionPage() {
                 <button
                   type="button"
                   disabled={isGenerating || !canGenerate}
-                  onClick={() => handleGenerate(false)}
-                  className="inline-flex min-h-11 items-center gap-2 rounded-[6px] bg-accent-solid px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-accent-solid-hover disabled:cursor-not-allowed disabled:opacity-50"
+                  onClick={() => void handleGenerate(false)}
+                  className="inline-flex min-h-10 items-center gap-2 rounded-[6px] bg-accent-solid px-5 py-2 text-sm font-medium text-white transition-colors hover:bg-accent-solid-hover disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {isGenerating ? (
                     <>

@@ -3,6 +3,8 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
+  useState,
   useSyncExternalStore,
 } from 'react';
 import { DICTIONARIES } from '@/lib/i18n';
@@ -14,6 +16,24 @@ import {
   setStoredQuizLanguage,
 } from '@/lib/i18n/preferences';
 import type { Locale, QuizLanguagePreference } from '@/lib/i18n/types';
+import {
+  clearDraftFromSessionStorage,
+  createDefaultSessionDraft,
+  hasActiveSessionDraft,
+  loadDraftFromSessionStorage,
+  saveDraftToSessionStorage,
+  type NewSessionDraft,
+} from '@/lib/session/draft';
+import {
+  checkForUpdates,
+  getAiAccountStatus,
+  getAppVersion,
+  installUpdate,
+  isTauriRuntime,
+  openExternalUrl,
+  type DesktopAiAccountStatus,
+  type UpdateCheckResult,
+} from '@/lib/tauri/commands';
 import {
   THEME_STORAGE_KEY,
   applyThemeToDom,
@@ -38,8 +58,47 @@ interface I18nContextValue {
   t: TranslationDictionary;
 }
 
+interface AiAccountContextValue {
+  aiConfig: DesktopAiAccountStatus | null;
+  setAiConfig: (next: DesktopAiAccountStatus | null) => void;
+  refreshAiConfig: () => Promise<void>;
+}
+
+type DraftUpdater =
+  | Partial<NewSessionDraft>
+  | ((prev: NewSessionDraft) => NewSessionDraft);
+
+interface SessionDraftContextValue {
+  draft: NewSessionDraft;
+  updateDraft: (updater: DraftUpdater) => void;
+  resetDraft: () => void;
+  hasDraft: boolean;
+}
+
+export type UpdateStatus =
+  | 'idle'
+  | 'checking'
+  | 'available'
+  | 'up_to_date'
+  | 'installing'
+  | 'error';
+
+interface UpdateContextValue {
+  status: UpdateStatus;
+  appVersion: string;
+  updateInfo: UpdateCheckResult | null;
+  error: string | null;
+  dismissed: boolean;
+  checkNow: () => Promise<void>;
+  installNow: () => Promise<void>;
+  dismiss: () => void;
+}
+
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 const I18nContext = createContext<I18nContextValue | null>(null);
+const AiAccountContext = createContext<AiAccountContextValue | null>(null);
+const SessionDraftContext = createContext<SessionDraftContextValue | null>(null);
+const UpdateContext = createContext<UpdateContextValue | null>(null);
 
 const PREF_EVENT = 'lektio:prefs-change';
 
@@ -90,6 +149,17 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
     () => 'auto'
   );
 
+  const [aiConfig, setAiConfig] = useState<DesktopAiAccountStatus | null>(null);
+  const [draft, setDraft] = useState<NewSessionDraft>(
+    () => loadDraftFromSessionStorage() ?? createDefaultSessionDraft()
+  );
+
+  const [updateStatus, setUpdateStatus] = useState<UpdateStatus>('idle');
+  const [appVersion, setAppVersion] = useState('1.0.0');
+  const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null);
+  const [updateError, setUpdateError] = useState<string | null>(null);
+  const [updateDismissed, setUpdateDismissed] = useState(false);
+
   useEffect(() => {
     applyThemeToDom(theme);
   }, [theme]);
@@ -97,6 +167,104 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     document.documentElement.lang = locale;
   }, [locale]);
+
+  useEffect(() => {
+    saveDraftToSessionStorage(draft);
+  }, [draft]);
+
+  const refreshAiConfig = useCallback(async () => {
+    try {
+      const data = await getAiAccountStatus();
+      setAiConfig(data);
+    } catch {
+      setAiConfig(null);
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    getAiAccountStatus()
+      .then((data) => {
+        if (active) setAiConfig(data);
+      })
+      .catch(() => {
+        if (active) setAiConfig(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const runUpdateCheck = useCallback(async (userInitiated: boolean) => {
+    if (!isTauriRuntime()) return;
+    setUpdateStatus('checking');
+    setUpdateError(null);
+    try {
+      const result = await checkForUpdates();
+      setAppVersion(result.currentVersion);
+      setUpdateInfo(result);
+      if (result.updateAvailable) {
+        setUpdateStatus('available');
+        if (userInitiated) setUpdateDismissed(false);
+      } else {
+        setUpdateStatus('up_to_date');
+      }
+    } catch (err) {
+      setUpdateStatus('error');
+      setUpdateError(
+        err instanceof Error ? err.message : 'Could not check for updates.'
+      );
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isTauriRuntime()) return;
+    void getAppVersion()
+      .then((ver) => setAppVersion(ver))
+      .catch(() => undefined);
+
+    const timer = window.setTimeout(() => {
+      void runUpdateCheck(false);
+    }, 1500);
+    return () => window.clearTimeout(timer);
+  }, [runUpdateCheck]);
+
+  const checkNow = useCallback(async () => {
+    await runUpdateCheck(true);
+  }, [runUpdateCheck]);
+
+  const installNow = useCallback(async () => {
+    if (!updateInfo) return;
+    setUpdateError(null);
+    if (
+      updateInfo.canAutoInstall &&
+      updateInfo.downloadUrl &&
+      updateInfo.assetName
+    ) {
+      setUpdateStatus('installing');
+      try {
+        await installUpdate(updateInfo.downloadUrl, updateInfo.assetName);
+      } catch (err) {
+        setUpdateStatus('available');
+        setUpdateError(
+          err instanceof Error ? err.message : 'Update installation failed.'
+        );
+      }
+      return;
+    }
+
+    try {
+      await openExternalUrl(updateInfo.releaseUrl);
+    } catch (err) {
+      setUpdateError(
+        err instanceof Error ? err.message : 'Could not open release page.'
+      );
+    }
+  }, [updateInfo]);
+
+  const dismissUpdate = useCallback(() => {
+    setUpdateDismissed(true);
+  }, []);
 
   const setTheme = useCallback((next: ThemePreference) => {
     setThemePreference(next);
@@ -116,8 +284,53 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
     []
   );
 
+  const updateDraft = useCallback((updater: DraftUpdater) => {
+    setDraft((prev) =>
+      typeof updater === 'function' ? updater(prev) : { ...prev, ...updater }
+    );
+  }, []);
+
+  const resetDraft = useCallback(() => {
+    clearDraftFromSessionStorage();
+    setDraft(createDefaultSessionDraft());
+  }, []);
+
+  const hasDraft = useMemo(() => hasActiveSessionDraft(draft), [draft]);
   const resolvedTheme = resolveTheme(theme, systemDark);
   const t = DICTIONARIES[locale];
+
+  const aiAccountValue = useMemo<AiAccountContextValue>(
+    () => ({ aiConfig, setAiConfig, refreshAiConfig }),
+    [aiConfig, refreshAiConfig]
+  );
+
+  const draftValue = useMemo<SessionDraftContextValue>(
+    () => ({ draft, updateDraft, resetDraft, hasDraft }),
+    [draft, updateDraft, resetDraft, hasDraft]
+  );
+
+  const updateValue = useMemo<UpdateContextValue>(
+    () => ({
+      status: updateStatus,
+      appVersion,
+      updateInfo,
+      error: updateError,
+      dismissed: updateDismissed,
+      checkNow,
+      installNow,
+      dismiss: dismissUpdate,
+    }),
+    [
+      updateStatus,
+      appVersion,
+      updateInfo,
+      updateError,
+      updateDismissed,
+      checkNow,
+      installNow,
+      dismissUpdate,
+    ]
+  );
 
   return (
     <ThemeContext.Provider
@@ -132,7 +345,13 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
           t,
         }}
       >
-        {children}
+        <AiAccountContext.Provider value={aiAccountValue}>
+          <SessionDraftContext.Provider value={draftValue}>
+            <UpdateContext.Provider value={updateValue}>
+              {children}
+            </UpdateContext.Provider>
+          </SessionDraftContext.Provider>
+        </AiAccountContext.Provider>
       </I18nContext.Provider>
     </ThemeContext.Provider>
   );
@@ -152,6 +371,33 @@ export function useI18n(): I18nContextValue {
   const ctx = useContext(I18nContext);
   if (!ctx) {
     throw new Error('useI18n must be used inside AppProviders');
+  }
+  return ctx;
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function useAiAccount(): AiAccountContextValue {
+  const ctx = useContext(AiAccountContext);
+  if (!ctx) {
+    throw new Error('useAiAccount must be used inside AppProviders');
+  }
+  return ctx;
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function useSessionDraft(): SessionDraftContextValue {
+  const ctx = useContext(SessionDraftContext);
+  if (!ctx) {
+    throw new Error('useSessionDraft must be used inside AppProviders');
+  }
+  return ctx;
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function useAppUpdater(): UpdateContextValue {
+  const ctx = useContext(UpdateContext);
+  if (!ctx) {
+    throw new Error('useAppUpdater must be used inside AppProviders');
   }
   return ctx;
 }

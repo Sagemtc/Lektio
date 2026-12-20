@@ -61,6 +61,9 @@ pub fn run() {
             commands::documents::parse_document_files,
             commands::quiz::generate_quiz,
             commands::quiz::grade_short_answer,
+            commands::updater::get_app_version,
+            commands::updater::check_for_updates,
+            commands::updater::install_update,
         ])
         .run(tauri::generate_context!())
         .unwrap_or_else(|e| eprintln!("Error while running Lektio: {e}"));

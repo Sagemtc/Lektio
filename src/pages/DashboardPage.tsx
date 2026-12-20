@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { useCallback, useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router';
 import {
   ArrowRight,
+  Check,
   CheckCircle2,
   ExternalLink,
   FileText,
@@ -15,7 +16,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { AppHeader } from '@/components/AppHeader';
-import { useI18n } from '@/components/AppProviders';
+import { useAiAccount, useI18n } from '@/components/AppProviders';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SourceModeBadge } from '@/components/StatusBadge';
@@ -29,28 +30,25 @@ import type { LearningCollection } from '@/lib/schemas/document';
 import type { QuizSession } from '@/lib/schemas/quiz';
 import type { DashboardStats } from '@/lib/storage/repository';
 import { storageRepo } from '@/lib/storage/tauri-sqlite';
-import {
-  GITHUB_ISSUES_URL,
-  getAiAccountStatus,
-  openExternalUrl,
-  type DesktopAiAccountStatus,
-} from '@/lib/tauri/commands';
+import { GITHUB_ISSUES_URL, openExternalUrl } from '@/lib/tauri/commands';
 import { formatDuration } from '@/lib/utils';
 
 export default function DashboardPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { t } = useI18n();
+  const { aiConfig } = useAiAccount();
+
   const [collections, setCollections] = useState<LearningCollection[]>([]);
   const [quizzes, setQuizzes] = useState<QuizSession[]>([]);
   const [stats, setStats] = useState<DashboardStats | null>(null);
-  const [aiConfig, setAiConfig] = useState<DesktopAiAccountStatus | null>(null);
   const [accountDialogOpen, setAccountDialogOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [deleteTarget, setDeleteTarget] = useState<LearningCollection | null>(
     null
   );
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     try {
       const [cols, qzs, st] = await Promise.all([
         storageRepo.listCollections(),
@@ -60,21 +58,40 @@ export default function DashboardPage() {
       setCollections(cols);
       setQuizzes(qzs);
       setStats(st);
+    } catch {
+      // Keep current state if reload fails transiently.
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     document.title = t.dashboard.pageTitle;
   }, [t.dashboard.pageTitle]);
 
   useEffect(() => {
-    void loadData();
-    getAiAccountStatus()
-      .then((data) => setAiConfig(data))
-      .catch(() => setAiConfig(null));
-  }, []);
+    let active = true;
+    Promise.all([
+      storageRepo.listCollections(),
+      storageRepo.listQuizzes(),
+      storageRepo.getDashboardStats(),
+    ])
+      .then(([cols, qzs, st]) => {
+        if (!active) return;
+        setCollections(cols);
+        setQuizzes(qzs);
+        setStats(st);
+      })
+      .catch(() => {
+        // Keep current state if reload fails transiently.
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [location.key]);
 
   const handleLoadDemo = async () => {
     const demoCollection = createDemoCollection();
@@ -105,10 +122,8 @@ export default function DashboardPage() {
   const recentQuizzes = quizzes.slice(0, 6);
 
   return (
-    <div className="flex min-h-screen flex-col bg-canvas">
+    <div className="flex min-h-full flex-col bg-canvas">
       <AppHeader
-        aiConfig={aiConfig}
-        onAccountChange={(next) => setAiConfig(next)}
         externalDialogOpen={accountDialogOpen}
         onExternalDialogClose={() => setAccountDialogOpen(false)}
       />
@@ -119,7 +134,7 @@ export default function DashboardPage() {
       >
         {loading && <h1 className="visually-hidden">{t.dashboard.heading}</h1>}
         {!loading && collections.length > 0 && (
-          <div className="flex flex-col justify-between gap-4 border-b border-border-subtle pb-6 sm:flex-row sm:items-end">
+          <div className="flex flex-col justify-between gap-4 border-b border-border-subtle pb-5 sm:flex-row sm:items-end">
             <div>
               <p className="font-mono text-xs uppercase tracking-wider text-ink-muted">
                 {t.dashboard.eyebrow}
@@ -132,7 +147,7 @@ export default function DashboardPage() {
             {inProgressQuiz && (
               <Link
                 to={`/quiz/${inProgressQuiz.id}`}
-                className="inline-flex min-h-11 items-center gap-2 self-start rounded-[6px] border border-accent-border bg-accent-soft px-4 py-2 text-sm font-medium text-accent-text transition-colors hover:bg-accent-soft-hover sm:self-auto"
+                className="inline-flex min-h-10 items-center gap-2 self-start rounded-[6px] border border-accent-border bg-accent-soft px-4 py-2 text-sm font-medium text-accent-text transition-colors hover:bg-accent-soft-hover sm:self-auto"
               >
                 <RotateCcw className="h-4 w-4" aria-hidden="true" />
                 <span>{t.dashboard.resumeQuiz}</span>
@@ -145,33 +160,31 @@ export default function DashboardPage() {
           collections.length > 0 &&
           aiConfig &&
           !aiConfig.aiConfigured && (
-            <div className="mt-6 flex flex-col justify-between gap-4 rounded-[8px] border border-partial-border bg-partial-bg p-4 sm:flex-row sm:items-center">
-              <div className="flex items-start gap-3">
+            <div className="mt-5 flex flex-col justify-between gap-3 rounded-[8px] border border-partial-border bg-partial-bg px-4 py-3 sm:flex-row sm:items-center">
+              <div className="flex items-center gap-2.5 text-sm">
                 <FlaskConical
-                  className="mt-0.5 h-5 w-5 shrink-0 text-partial"
+                  className="h-4 w-4 shrink-0 text-partial"
                   aria-hidden="true"
                 />
-                <div className="text-sm text-ink">
-                  <p className="font-semibold text-partial">
-                    {t.dashboard.connectBannerTitle}
-                  </p>
-                  <p className="mt-0.5 text-ink-secondary">
-                    {t.dashboard.connectBannerDesc}
-                  </p>
-                </div>
+                <span className="font-semibold text-partial">
+                  {t.dashboard.connectBannerTitle}
+                </span>
+                <span className="hidden text-ink-secondary sm:inline">
+                  — {t.dashboard.connectBannerDesc}
+                </span>
               </div>
-              <div className="flex shrink-0 flex-wrap items-center gap-2">
+              <div className="flex shrink-0 items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setAccountDialogOpen(true)}
-                  className="min-h-10 rounded-[6px] bg-accent-solid px-3.5 py-2 text-sm font-medium text-white transition-colors hover:bg-accent-solid-hover"
+                  className="min-h-9 rounded-[6px] bg-accent-solid px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-accent-solid-hover"
                 >
                   {t.dashboard.connectAiButton}
                 </button>
                 <button
                   type="button"
-                  onClick={handleLoadDemo}
-                  className="min-h-10 rounded-[6px] border border-partial-border bg-surface px-3.5 py-2 text-sm font-medium text-partial transition-colors hover:bg-subtle"
+                  onClick={() => void handleLoadDemo()}
+                  className="min-h-9 rounded-[6px] border border-partial-border bg-surface px-3 py-1.5 text-xs font-medium text-partial transition-colors hover:bg-subtle"
                 >
                   {t.dashboard.tryDemoButton}
                 </button>
@@ -182,7 +195,7 @@ export default function DashboardPage() {
         {stats && (stats.completedQuizzes > 0 || stats.inProgressQuizzes > 0) && (
           <section
             aria-label={t.dashboard.statsAria}
-            className="mt-6 grid grid-cols-1 divide-y divide-border-subtle rounded-[8px] border border-border-subtle bg-surface sm:grid-cols-3 sm:divide-x sm:divide-y-0"
+            className="mt-5 grid grid-cols-1 divide-y divide-border-subtle rounded-[8px] border border-border-subtle bg-surface sm:grid-cols-3 sm:divide-x sm:divide-y-0"
           >
             <div className="p-4 sm:p-5">
               <p className="text-xs font-medium uppercase tracking-wider text-ink-muted">
@@ -235,24 +248,24 @@ export default function DashboardPage() {
         )}
 
         {loading ? (
-          <div className="mt-10 space-y-3" aria-busy="true">
+          <div className="mt-8 space-y-3" aria-busy="true">
             <div className="h-24 animate-pulse rounded-[8px] border border-border-subtle bg-surface" />
             <div className="h-24 animate-pulse rounded-[8px] border border-border-subtle bg-surface" />
           </div>
         ) : collections.length === 0 ? (
-          <div className="space-y-6">
+          <div className="space-y-5">
             <section className="rounded-[8px] border border-border-subtle bg-surface p-6 sm:p-8">
               <p className="font-mono text-xs uppercase tracking-wider text-accent-text">
                 {t.dashboard.emptyEyebrow}
               </p>
-              <h1 className="mt-1.5 max-w-2xl text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
+              <h1 className="mt-1.5 max-w-xl text-2xl font-semibold tracking-tight text-ink sm:text-[2rem]">
                 {t.dashboard.emptyTitle}
               </h1>
-              <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-secondary">
+              <p className="mt-2 max-w-xl text-sm text-ink-secondary">
                 {t.dashboard.emptyDesc}
               </p>
 
-              <div className="mt-5 flex flex-wrap items-center gap-3">
+              <div className="mt-6 flex flex-wrap items-center gap-2.5">
                 <Link
                   to="/new"
                   className="inline-flex min-h-11 items-center gap-2 rounded-[6px] bg-accent-solid px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-accent-solid-hover"
@@ -262,7 +275,7 @@ export default function DashboardPage() {
                 </Link>
                 <button
                   type="button"
-                  onClick={handleLoadDemo}
+                  onClick={() => void handleLoadDemo()}
                   className="inline-flex min-h-11 items-center gap-2 rounded-[6px] border border-border-strong bg-surface px-4 py-2.5 text-sm font-medium text-ink transition-colors hover:bg-subtle"
                 >
                   <FlaskConical
@@ -271,59 +284,73 @@ export default function DashboardPage() {
                   />
                   <span>{t.dashboard.loadSampleCta}</span>
                 </button>
+                {aiConfig && !aiConfig.aiConfigured && (
+                  <button
+                    type="button"
+                    onClick={() => setAccountDialogOpen(true)}
+                    className="inline-flex min-h-11 items-center gap-2 rounded-[6px] border border-accent-border bg-accent-soft px-4 py-2.5 text-sm font-medium text-accent-text transition-colors hover:bg-accent-soft-hover"
+                  >
+                    <KeyRound className="h-4 w-4" aria-hidden="true" />
+                    <span>{t.dashboard.connectAiButton}</span>
+                  </button>
+                )}
               </div>
 
-              <div className="mt-7 border-t border-border-subtle pt-6">
-                <h2 className="font-mono text-xs uppercase tracking-wider text-ink-muted">
-                  {t.dashboard.walkthroughHeading}
-                </h2>
-                <ol className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-3">
-                  <li className="rounded-[6px] border border-border-subtle bg-canvas p-4">
+              <div className="mt-7 border-t border-border-subtle pt-5">
+                <p className="sr-only">{t.dashboard.walkthroughHeading}</p>
+                <ol className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <li className="flex items-start gap-3 rounded-[6px] border border-border-subtle bg-canvas px-3.5 py-3">
                     <span className="font-mono text-xs font-semibold text-accent-text">
                       01
                     </span>
-                    <h3 className="mt-1 text-sm font-semibold text-ink">
-                      {t.dashboard.step1Title}
-                    </h3>
-                    <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
-                      {t.dashboard.step1Desc}
-                    </p>
+                    <div>
+                      <h2 className="text-sm font-semibold text-ink">
+                        {t.dashboard.step1Title}
+                      </h2>
+                      <p className="mt-0.5 text-xs text-ink-secondary">
+                        {t.dashboard.step1Desc}
+                      </p>
+                    </div>
                   </li>
-                  <li className="rounded-[6px] border border-border-subtle bg-canvas p-4">
+                  <li className="flex items-start gap-3 rounded-[6px] border border-border-subtle bg-canvas px-3.5 py-3">
                     <span className="font-mono text-xs font-semibold text-accent-text">
                       02
                     </span>
-                    <h3 className="mt-1 text-sm font-semibold text-ink">
-                      {t.dashboard.step2Title}
-                    </h3>
-                    <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
-                      {t.dashboard.step2Desc}
-                    </p>
+                    <div>
+                      <h2 className="text-sm font-semibold text-ink">
+                        {t.dashboard.step2Title}
+                      </h2>
+                      <p className="mt-0.5 text-xs text-ink-secondary">
+                        {t.dashboard.step2Desc}
+                      </p>
+                    </div>
                   </li>
-                  <li className="rounded-[6px] border border-border-subtle bg-canvas p-4">
+                  <li className="flex items-start gap-3 rounded-[6px] border border-border-subtle bg-canvas px-3.5 py-3">
                     <span className="font-mono text-xs font-semibold text-accent-text">
                       03
                     </span>
-                    <h3 className="mt-1 text-sm font-semibold text-ink">
-                      {t.dashboard.step3Title}
-                    </h3>
-                    <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
-                      {t.dashboard.step3Desc}
-                    </p>
+                    <div>
+                      <h2 className="text-sm font-semibold text-ink">
+                        {t.dashboard.step3Title}
+                      </h2>
+                      <p className="mt-0.5 text-xs text-ink-secondary">
+                        {t.dashboard.step3Desc}
+                      </p>
+                    </div>
                   </li>
                 </ol>
               </div>
             </section>
 
-            <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
               <section
                 aria-labelledby="ai-needs-heading"
-                className="flex flex-col justify-between rounded-[8px] border border-border-subtle bg-surface p-5 sm:p-6"
+                className="flex flex-col justify-between rounded-[8px] border border-border-subtle bg-surface p-5"
               >
-                <div className="space-y-4">
+                <div className="space-y-3.5">
                   <h2
                     id="ai-needs-heading"
-                    className="flex items-center gap-2 text-base font-semibold text-ink"
+                    className="flex items-center gap-2 text-sm font-semibold text-ink"
                   >
                     <KeyRound
                       className="h-4 w-4 text-accent-text"
@@ -333,11 +360,8 @@ export default function DashboardPage() {
                   </h2>
 
                   <div>
-                    <p className="text-xs font-medium uppercase tracking-wider text-ink-muted">
-                      {t.dashboard.aiFormatsLabel}
-                    </p>
-                    <div className="mt-2 flex flex-wrap gap-1.5">
-                      {['PDF', 'DOCX', 'PPTX', 'TXT', 'Markdown', 'JPG / PNG'].map(
+                    <div className="flex flex-wrap gap-1.5">
+                      {['PDF', 'DOCX', 'PPTX', 'TXT', 'MD', 'JPG / PNG'].map(
                         (fmt) => (
                           <span
                             key={fmt}
@@ -348,57 +372,50 @@ export default function DashboardPage() {
                         )
                       )}
                     </div>
-                    <p className="mt-2 text-xs text-ink-secondary">
+                    <p className="mt-2 font-mono text-[11px] text-ink-muted">
                       {t.dashboard.aiFormatsValue}
                     </p>
                   </div>
-
-                  <div className="border-t border-border-subtle pt-3.5">
-                    <p className="text-xs font-medium uppercase tracking-wider text-ink-muted">
-                      {t.dashboard.aiAccountLabel}
-                    </p>
-                    {aiConfig?.aiConfigured ? (
-                      <div className="mt-1.5 flex items-start gap-2 text-xs leading-relaxed text-ink-secondary">
-                        <CheckCircle2
-                          className="mt-0.5 h-4 w-4 shrink-0 text-correct"
-                          aria-hidden="true"
-                        />
-                        <span>
-                          {interpolate(t.dashboard.aiAccountReady, {
-                            model: aiConfig.model,
-                          })}
-                        </span>
-                      </div>
-                    ) : (
-                      <p className="mt-1.5 text-xs leading-relaxed text-ink-secondary">
-                        {t.dashboard.aiAccountOptional}
-                      </p>
-                    )}
-                  </div>
                 </div>
 
-                {aiConfig && !aiConfig.aiConfigured && (
-                  <div className="mt-5">
-                    <button
-                      type="button"
-                      onClick={() => setAccountDialogOpen(true)}
-                      className="inline-flex min-h-10 items-center gap-2 rounded-[6px] border border-accent-border bg-accent-soft px-3.5 py-2 text-xs font-medium text-accent-text transition-colors hover:bg-accent-soft-hover"
-                    >
-                      <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>{t.dashboard.connectAiButton}</span>
-                    </button>
-                  </div>
-                )}
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle pt-3.5">
+                  {aiConfig?.aiConfigured ? (
+                    <div className="flex items-center gap-2 text-xs text-ink-secondary">
+                      <CheckCircle2
+                        className="h-4 w-4 shrink-0 text-correct"
+                        aria-hidden="true"
+                      />
+                      <span>
+                        {interpolate(t.dashboard.aiAccountReady, {
+                          model: aiConfig.model,
+                        })}
+                      </span>
+                    </div>
+                  ) : (
+                    <>
+                      <span className="text-xs text-ink-secondary">
+                        {t.dashboard.aiAccountOptional}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setAccountDialogOpen(true)}
+                        className="inline-flex min-h-8 items-center gap-1.5 rounded-[5px] border border-accent-border bg-accent-soft px-2.5 py-1 text-xs font-medium text-accent-text transition-colors hover:bg-accent-soft-hover"
+                      >
+                        {t.dashboard.connectAiButton}
+                      </button>
+                    </>
+                  )}
+                </div>
               </section>
 
               <section
                 aria-labelledby="sharing-model-heading"
-                className="flex flex-col justify-between rounded-[8px] border border-border-subtle bg-surface p-5 sm:p-6"
+                className="flex flex-col justify-between rounded-[8px] border border-border-subtle bg-surface p-5"
               >
-                <div className="space-y-4">
+                <div className="space-y-3">
                   <h2
                     id="sharing-model-heading"
-                    className="flex items-center gap-2 text-base font-semibold text-ink"
+                    className="flex items-center gap-2 text-sm font-semibold text-ink"
                   >
                     <Lock
                       className="h-4 w-4 text-accent-text"
@@ -406,42 +423,52 @@ export default function DashboardPage() {
                     />
                     <span>{t.dashboard.sharingTitle}</span>
                   </h2>
-                  <p className="text-xs leading-relaxed text-ink-secondary">
-                    {t.dashboard.sharingBody}
-                  </p>
-                  <p className="text-xs text-ink-muted">
-                    {t.dashboard.sharingExportHint}
-                  </p>
-
-                  <div className="rounded-[6px] border border-border-subtle bg-canvas p-3.5">
-                    <p className="font-mono text-[11px] uppercase tracking-wider text-partial">
-                      {t.dashboard.sampleCardLabel}
-                    </p>
-                    <p className="mt-1 text-sm font-semibold text-ink">
-                      {t.dashboard.sampleCardTitle}
-                    </p>
-                    <p className="mt-0.5 text-xs text-ink-secondary">
-                      {t.dashboard.sampleCardMeta}
-                    </p>
-                  </div>
+                  <ul className="space-y-1.5 text-xs text-ink-secondary">
+                    <li className="flex items-center gap-2">
+                      <Check
+                        className="h-3.5 w-3.5 shrink-0 text-accent-text"
+                        aria-hidden="true"
+                      />
+                      <span>{t.dashboard.localBullet1}</span>
+                    </li>
+                    <li className="flex items-center gap-2">
+                      <Check
+                        className="h-3.5 w-3.5 shrink-0 text-accent-text"
+                        aria-hidden="true"
+                      />
+                      <span>{t.dashboard.localBullet2}</span>
+                    </li>
+                    <li className="flex items-center gap-2">
+                      <Check
+                        className="h-3.5 w-3.5 shrink-0 text-accent-text"
+                        aria-hidden="true"
+                      />
+                      <span>{t.dashboard.localBullet3}</span>
+                    </li>
+                  </ul>
                 </div>
 
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle pt-3.5 text-xs text-ink-secondary">
-                  <span>{t.dashboard.feedbackPrompt}</span>
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle pt-3.5 text-xs">
+                  <Link
+                    to="/privacy"
+                    className="font-medium text-ink-secondary hover:text-ink hover:underline"
+                  >
+                    {t.footer.privacy}
+                  </Link>
                   <button
                     type="button"
                     onClick={() => void openExternalUrl(GITHUB_ISSUES_URL)}
-                    className="inline-flex cursor-pointer items-center gap-1.5 font-medium text-accent-text hover:underline"
+                    className="inline-flex cursor-pointer items-center gap-1 font-medium text-accent-text hover:underline"
                   >
                     <span>{t.feedback.triggerGeneral}</span>
-                    <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                    <ExternalLink className="h-3 w-3" aria-hidden="true" />
                   </button>
                 </div>
               </section>
             </div>
           </div>
         ) : (
-          <div className="mt-8 space-y-10">
+          <div className="mt-7 space-y-9">
             <section aria-labelledby="collections-heading">
               <div className="flex items-center justify-between">
                 <h2
@@ -480,7 +507,7 @@ export default function DashboardPage() {
                           {col.documents.length === 0 && col.studyPrompt ? (
                             <span className="inline-flex items-center gap-1 text-accent-text">
                               <PenLine className="h-3 w-3" aria-hidden="true" />
-                              <span>{t.dashboard.topicPracticeBadge},</span>
+                              <span>{t.dashboard.topicPracticeBadge} ·</span>
                             </span>
                           ) : (
                             <>
@@ -488,10 +515,11 @@ export default function DashboardPage() {
                                 {col.documents.length}{' '}
                                 {col.documents.length === 1
                                   ? t.common.document
-                                  : t.common.documents},
+                                  : t.common.documents}{' '}
+                                ·
                               </span>
                               <span>
-                                {totalWords.toLocaleString()} {t.common.words},
+                                {totalWords.toLocaleString()} {t.common.words} ·
                               </span>
                             </>
                           )}
@@ -628,10 +656,10 @@ export default function DashboardPage() {
                             <p className="mt-0.5 font-mono text-xs text-ink-muted">
                               {quiz.mode === 'exam'
                                 ? t.dashboard.examMode
-                                : t.dashboard.practiceMode}
-                              , {quiz.questions.length} {t.common.questions},{' '}
+                                : t.dashboard.practiceMode}{' '}
+                              · {quiz.questions.length} {t.common.questions} ·{' '}
                               {quiz.status === 'completed'
-                                ? `${t.dashboard.scoreLabel} ${pct}%, ${formatDuration(quiz.elapsedSeconds)}`
+                                ? `${pct}% · ${formatDuration(quiz.elapsedSeconds)}`
                                 : `${t.dashboard.inProgressLabel} (${answered}/${quiz.questions.length})`}
                             </p>
                           </div>
@@ -691,7 +719,7 @@ export default function DashboardPage() {
         }
         confirmLabel={t.dashboard.deleteDialogConfirm}
         cancelLabel={t.common.cancel}
-        onConfirm={handleDeleteCollection}
+        onConfirm={() => void handleDeleteCollection()}
         onCancel={() => setDeleteTarget(null)}
       />
 

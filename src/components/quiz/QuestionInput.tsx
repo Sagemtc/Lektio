@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowDown, ArrowUp } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check } from 'lucide-react';
 import { useI18n } from '@/components/AppProviders';
 import { interpolate } from '@/lib/i18n';
 import type { QuizQuestion, UserAnswer } from '@/lib/schemas/quiz';
@@ -42,9 +42,9 @@ export function QuestionInput({
               key={id}
               htmlFor={id}
               className={cn(
-                'flex min-h-12 cursor-pointer items-start gap-3.5 rounded-[7px] border px-4 py-3 text-[0.95rem] leading-snug transition-colors',
+                'flex min-h-12 cursor-pointer items-start gap-3.5 rounded-[7px] border px-4 py-3 text-[0.95rem] leading-snug transition-colors focus-within:ring-2 focus-within:ring-accent-text focus-within:ring-offset-1',
                 isChecked
-                  ? 'border-accent-border bg-accent-soft text-ink'
+                  ? 'border-accent-solid bg-accent-soft text-ink ring-1 ring-accent-border'
                   : 'border-border-subtle bg-surface text-ink hover:border-border-strong hover:bg-canvas',
                 disabled && 'cursor-default opacity-90'
               )}
@@ -56,7 +56,7 @@ export function QuestionInput({
                 value={opt}
                 checked={isChecked}
                 onChange={() => onChange({ selectedOptions: [opt] })}
-                className="visually-hidden"
+                className="sr-only"
               />
               <span
                 aria-hidden="true"
@@ -69,7 +69,15 @@ export function QuestionInput({
               >
                 {LETTERS[idx] ?? idx + 1}
               </span>
-              <span className="pt-0.5">{opt}</span>
+              <span className="min-w-0 flex-1 pt-0.5">{opt}</span>
+              {isChecked && (
+                <span
+                  aria-hidden="true"
+                  className="ml-auto mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent-solid text-white"
+                >
+                  <Check className="h-3.5 w-3.5 stroke-[2.5]" />
+                </span>
+              )}
             </label>
           );
         })}
@@ -99,9 +107,9 @@ export function QuestionInput({
               key={id}
               htmlFor={id}
               className={cn(
-                'flex min-h-12 cursor-pointer items-start gap-3.5 rounded-[7px] border px-4 py-3 text-[0.95rem] leading-snug transition-colors',
+                'flex min-h-12 cursor-pointer items-start gap-3.5 rounded-[7px] border px-4 py-3 text-[0.95rem] leading-snug transition-colors focus-within:ring-2 focus-within:ring-accent-text focus-within:ring-offset-1',
                 isChecked
-                  ? 'border-accent-border bg-accent-soft text-ink'
+                  ? 'border-accent-solid bg-accent-soft text-ink ring-1 ring-accent-border'
                   : 'border-border-subtle bg-surface text-ink hover:border-border-strong hover:bg-canvas',
                 disabled && 'cursor-default opacity-90'
               )}
@@ -113,9 +121,20 @@ export function QuestionInput({
                 value={opt}
                 checked={isChecked}
                 onChange={() => toggle(opt)}
-                className="mt-1 h-4 w-4 shrink-0 accent-accent-solid"
+                className="sr-only"
               />
-              <span>{opt}</span>
+              <span
+                aria-hidden="true"
+                className={cn(
+                  'mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-[4px] border transition-colors',
+                  isChecked
+                    ? 'border-accent-solid bg-accent-solid text-white'
+                    : 'border-border-strong bg-canvas'
+                )}
+              >
+                {isChecked && <Check className="h-3.5 w-3.5 stroke-[2.5]" />}
+              </span>
+              <span className="min-w-0 flex-1">{opt}</span>
             </label>
           );
         })}
@@ -140,9 +159,9 @@ export function QuestionInput({
               key={id}
               htmlFor={id}
               className={cn(
-                'flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-[7px] border px-4 py-3 text-base font-medium transition-colors',
+                'flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-[7px] border px-4 py-3 text-base font-medium transition-colors focus-within:ring-2 focus-within:ring-accent-text focus-within:ring-offset-1',
                 isChecked
-                  ? 'border-accent-border bg-accent-soft text-accent-text'
+                  ? 'border-accent-solid bg-accent-soft text-accent-text ring-1 ring-accent-border'
                   : 'border-border-subtle bg-surface text-ink hover:border-border-strong hover:bg-canvas',
                 disabled && 'cursor-default opacity-90'
               )}
@@ -154,8 +173,11 @@ export function QuestionInput({
                 value={opt}
                 checked={isChecked}
                 onChange={() => onChange({ selectedOptions: [opt] })}
-                className="visually-hidden"
+                className="sr-only"
               />
+              {isChecked && (
+                <Check className="h-4 w-4 shrink-0 stroke-[2.5]" aria-hidden="true" />
+              )}
               <span>{opt}</span>
             </label>
           );

@@ -107,7 +107,7 @@ export const CriterionResultSchema = z.object({
 export type CriterionResult = z.infer<typeof CriterionResultSchema>;
 
 export const GradingResultSchema = z.object({
-  status: z.enum(['correct', 'partial', 'incorrect']),
+  status: z.enum(['correct', 'partial', 'incorrect', 'skipped']),
   score: z.number().min(0).max(1),
   feedback: z.string(),
   misconception: z.string().optional(),

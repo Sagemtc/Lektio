@@ -2,26 +2,30 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import {
   Check,
+  Download,
   ExternalLink,
   Globe,
   KeyRound,
   Languages,
+  Loader2,
   Monitor,
   Moon,
+  RefreshCw,
   Shield,
   Sun,
 } from 'lucide-react';
 import { AppHeader } from '@/components/AppHeader';
-import { useI18n, useTheme } from '@/components/AppProviders';
+import {
+  useAiAccount,
+  useAppUpdater,
+  useI18n,
+  useTheme,
+} from '@/components/AppProviders';
 import { PrivacyDataControls } from '@/components/PrivacyDataControls';
 import { SiteFooter } from '@/components/SiteFooter';
+import { interpolate } from '@/lib/i18n';
 import type { Locale, QuizLanguagePreference } from '@/lib/i18n/types';
-import {
-  GITHUB_ISSUES_URL,
-  getAiAccountStatus,
-  openExternalUrl,
-  type DesktopAiAccountStatus,
-} from '@/lib/tauri/commands';
+import { GITHUB_ISSUES_URL, openExternalUrl } from '@/lib/tauri/commands';
 import type { ThemePreference } from '@/lib/theme/theme';
 import { cn } from '@/lib/utils';
 
@@ -34,23 +38,14 @@ export default function SettingsPage() {
     setPreferredQuizLanguage,
     t,
   } = useI18n();
+  const { aiConfig, refreshAiConfig } = useAiAccount();
+  const updater = useAppUpdater();
 
-  const [aiConfig, setAiConfig] = useState<DesktopAiAccountStatus | null>(null);
   const [aiDialogOpen, setAiDialogOpen] = useState(false);
-
-  const refreshAiConfig = () => {
-    getAiAccountStatus()
-      .then((d) => setAiConfig(d))
-      .catch(() => setAiConfig(null));
-  };
 
   useEffect(() => {
     document.title = t.settings.pageTitle;
   }, [t.settings.pageTitle]);
-
-  useEffect(() => {
-    refreshAiConfig();
-  }, []);
 
   const themeCards: Array<{
     value: ThemePreference;
@@ -89,11 +84,37 @@ export default function SettingsPage() {
     { value: 'en', label: t.newSession.quizLangEn },
   ];
 
+  const updateStatusText = (() => {
+    switch (updater.status) {
+      case 'checking':
+        return t.updater.statusChecking;
+      case 'up_to_date':
+        return interpolate(t.updater.statusUpToDate, {
+          version: updater.appVersion,
+        });
+      case 'available':
+      case 'installing':
+        return updater.updateInfo
+          ? `${interpolate(t.updater.statusAvailable, {
+              version: updater.updateInfo.latestVersion,
+            })} ${
+              updater.updateInfo.willRestart
+                ? t.updater.availableDescRestart
+                : interpolate(t.updater.availableDescDownload, {
+                    version: updater.updateInfo.latestVersion,
+                  })
+            }`
+          : '';
+      case 'error':
+        return `${t.updater.statusFailed}${updater.error ? ` (${updater.error})` : ''}`;
+      default:
+        return `${t.updater.currentVersion}: v${updater.appVersion}`;
+    }
+  })();
+
   return (
-    <div className="flex min-h-screen flex-col bg-canvas">
+    <div className="flex min-h-full flex-col bg-canvas">
       <AppHeader
-        aiConfig={aiConfig}
-        onAccountChange={(next) => setAiConfig(next)}
         externalDialogOpen={aiDialogOpen}
         onExternalDialogClose={() => setAiDialogOpen(false)}
       />
@@ -109,12 +130,12 @@ export default function SettingsPage() {
           <h1 className="mt-1 text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
             {t.settings.heading}
           </h1>
-          <p className="mt-1.5 text-sm text-ink-secondary">
+          <p className="mt-1 text-sm text-ink-secondary">
             {t.settings.subtitle}
           </p>
         </div>
 
-        <div className="mt-8 space-y-6">
+        <div className="mt-7 space-y-5">
           <section
             aria-labelledby="settings-appearance-heading"
             className="rounded-[8px] border border-border-subtle bg-surface p-5 sm:p-6"
@@ -125,7 +146,7 @@ export default function SettingsPage() {
             >
               {t.settings.appearanceTitle}
             </h2>
-            <p className="mt-1 text-sm text-ink-secondary">
+            <p className="mt-0.5 text-sm text-ink-secondary">
               {t.settings.appearanceDesc}
             </p>
 
@@ -186,7 +207,7 @@ export default function SettingsPage() {
                   <Globe className="h-4 w-4 text-accent-text" aria-hidden="true" />
                   <span>{t.settings.websiteLangTitle}</span>
                 </h2>
-                <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
+                <p className="mt-0.5 text-xs text-ink-secondary">
                   {t.settings.websiteLangDesc}
                 </p>
 
@@ -232,7 +253,7 @@ export default function SettingsPage() {
                   />
                   <span>{t.settings.quizLangTitle}</span>
                 </label>
-                <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
+                <p className="mt-0.5 text-xs text-ink-secondary">
                   {t.settings.quizLangDesc}
                 </p>
                 <select
@@ -256,6 +277,91 @@ export default function SettingsPage() {
           </section>
 
           <section
+            aria-labelledby="settings-updates-heading"
+            className="flex flex-col justify-between gap-4 rounded-[8px] border border-border-subtle bg-surface p-5 sm:flex-row sm:items-center sm:p-6"
+          >
+            <div>
+              <h2
+                id="settings-updates-heading"
+                className="flex items-center gap-2 text-base font-semibold text-ink"
+              >
+                <Download
+                  className="h-4 w-4 text-accent-text"
+                  aria-hidden="true"
+                />
+                <span>{t.updater.settingsTitle}</span>
+                <span className="rounded-[4px] bg-subtle px-2 py-0.5 font-mono text-xs font-normal text-ink-secondary">
+                  v{updater.appVersion}
+                </span>
+              </h2>
+              <p
+                className={cn(
+                  'mt-1 text-sm',
+                  updater.status === 'error'
+                    ? 'text-incorrect'
+                    : updater.status === 'available'
+                      ? 'text-accent-text'
+                      : 'text-ink-secondary'
+                )}
+              >
+                {updateStatusText}
+              </p>
+            </div>
+
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
+              {updater.updateInfo?.updateAvailable && (
+                <button
+                  type="button"
+                  disabled={updater.status === 'installing'}
+                  onClick={() => void updater.installNow()}
+                  className="inline-flex min-h-10 items-center gap-1.5 rounded-[6px] bg-accent-solid px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-accent-solid-hover disabled:opacity-60"
+                >
+                  {updater.status === 'installing' ? (
+                    <>
+                      <Loader2
+                        className="h-4 w-4 animate-spin"
+                        aria-hidden="true"
+                      />
+                      <span>{t.updater.installing}</span>
+                    </>
+                  ) : (
+                    <span>
+                      {updater.updateInfo.canAutoInstall
+                        ? t.updater.installRestart
+                        : t.updater.downloadUpdate}
+                    </span>
+                  )}
+                </button>
+              )}
+
+              <button
+                type="button"
+                disabled={
+                  updater.status === 'checking' ||
+                  updater.status === 'installing'
+                }
+                onClick={() => void updater.checkNow()}
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-[6px] border border-border-strong bg-surface px-4 py-2 text-sm font-medium text-ink transition-colors hover:bg-subtle disabled:opacity-50"
+              >
+                <RefreshCw
+                  className={cn(
+                    'h-4 w-4',
+                    updater.status === 'checking' && 'animate-spin'
+                  )}
+                  aria-hidden="true"
+                />
+                <span>
+                  {updater.status === 'checking'
+                    ? t.updater.checkingButton
+                    : updater.status === 'error'
+                      ? t.updater.retryButton
+                      : t.updater.checkButton}
+                </span>
+              </button>
+            </div>
+          </section>
+
+          <section
             aria-labelledby="settings-ai-heading"
             className="flex flex-col justify-between gap-4 rounded-[8px] border border-border-subtle bg-surface p-5 sm:flex-row sm:items-center sm:p-6"
           >
@@ -270,13 +376,13 @@ export default function SettingsPage() {
                 />
                 <span>{t.settings.aiAccountTitle}</span>
               </h2>
-              <p className="mt-1 text-sm text-ink-secondary">
+              <p className="mt-0.5 text-sm text-ink-secondary">
                 {t.settings.aiAccountDesc}
               </p>
               {aiConfig && (
-                <p className="mt-1.5 font-mono text-xs text-ink-muted">
+                <p className="mt-1 font-mono text-xs text-ink-muted">
                   {aiConfig.aiConfigured && aiConfig.keyHint
-                    ? `${t.nav.yourGemini} (${aiConfig.keyHint}) — ${aiConfig.model}`
+                    ? `${t.nav.yourGemini} (${aiConfig.keyHint}) · ${aiConfig.model}`
                     : t.newSession.notConnectedHint}
                 </p>
               )}
@@ -303,7 +409,7 @@ export default function SettingsPage() {
                 <Shield className="h-4 w-4 text-accent-text" aria-hidden="true" />
                 <span>{t.settings.privacyTitle}</span>
               </h2>
-              <p className="mt-1 text-sm text-ink-secondary">
+              <p className="mt-0.5 text-sm text-ink-secondary">
                 {t.settings.privacyDesc}
               </p>
             </div>
@@ -316,7 +422,7 @@ export default function SettingsPage() {
             </Link>
           </section>
 
-          <PrivacyDataControls onDataCleared={refreshAiConfig} />
+          <PrivacyDataControls onDataCleared={() => void refreshAiConfig()} />
 
           <section
             aria-labelledby="settings-feedback-heading"
@@ -329,7 +435,7 @@ export default function SettingsPage() {
               >
                 {t.feedback.settingsTitle}
               </h2>
-              <p className="mt-1 text-sm text-ink-secondary">
+              <p className="mt-0.5 text-sm text-ink-secondary">
                 {t.feedback.settingsDesc}
               </p>
             </div>

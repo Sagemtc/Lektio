@@ -1,6 +1,6 @@
 'use client';
 
-import { Check, FlaskConical, Minus, Sparkles, X } from 'lucide-react';
+import { Check, FlaskConical, Minus, SkipForward, Sparkles, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useI18n } from './AppProviders';
 
@@ -8,7 +8,7 @@ export function ResultBadge({
   status,
   label,
 }: {
-  status: 'correct' | 'partial' | 'incorrect';
+  status: 'correct' | 'partial' | 'incorrect' | 'skipped';
   label?: string;
 }) {
   const { t } = useI18n();
@@ -26,6 +26,14 @@ export function ResultBadge({
       <span className="inline-flex items-center gap-1.5 rounded-[5px] border border-partial-border bg-partial-bg px-2.5 py-1 text-xs font-semibold text-partial">
         <Minus className="h-3.5 w-3.5" aria-hidden="true" />
         <span>{label ?? t.results.partial}</span>
+      </span>
+    );
+  }
+  if (status === 'skipped') {
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded-[5px] border border-border-strong bg-subtle px-2.5 py-1 text-xs font-semibold text-ink-secondary">
+        <SkipForward className="h-3.5 w-3.5" aria-hidden="true" />
+        <span>{label ?? t.results.skipped}</span>
       </span>
     );
   }

@@ -1,10 +1,11 @@
-'use client';
-
-import { ArrowRight, Check, Circle, Minus, X } from 'lucide-react';
+import { ArrowRight, Check, Circle, Minus, SkipForward, X } from 'lucide-react';
 import { useI18n } from '@/components/AppProviders';
 import { SourceCitation } from '@/components/quiz/SourceCitation';
 import { interpolate } from '@/lib/i18n';
-import type { TranslationDictionary } from '@/lib/i18n/locales/en';
+import {
+  formatCorrectAnswerSummary,
+  formatUserAnswerSummary,
+} from '@/lib/quiz/formatting';
 import type {
   GradingResult,
   QuizQuestion,
@@ -22,58 +23,6 @@ interface FeedbackPanelProps {
   onNext: () => void;
 }
 
-export function formatUserAnswerSummary(
-  question: QuizQuestion,
-  answer: UserAnswer,
-  fb?: TranslationDictionary['quiz']['feedback']
-): string {
-  if (
-    question.type === 'single_choice' ||
-    question.type === 'multiple_select' ||
-    question.type === 'true_false'
-  ) {
-    return answer.selectedOptions?.length
-      ? answer.selectedOptions.join(', ')
-      : fb?.noSelection ?? 'No selection';
-  }
-  if (question.type === 'short_answer') {
-    return answer.textAnswer?.trim() || fb?.noWrittenResponse || 'No written response';
-  }
-  if (question.type === 'fill_in_blank') {
-    return answer.blankAnswers?.some((b) => b.trim())
-      ? answer.blankAnswers.map((b) => b.trim() || '—').join(', ')
-      : fb?.noEntry ?? 'No entry';
-  }
-  if (question.type === 'matching') {
-    const entries = Object.entries(answer.matchedPairs ?? {}).filter(
-      ([, v]) => Boolean(v)
-    );
-    return entries.length
-      ? entries.map(([k, v]) => `${k} → ${v}`).join('; ')
-      : fb?.noPairsMatched ?? 'No pairs matched';
-  }
-  if (question.type === 'ordering') {
-    return answer.orderedItems?.length
-      ? answer.orderedItems.map((item, i) => `${i + 1}. ${item}`).join(' → ')
-      : fb?.initialOrder ?? 'Initial order';
-  }
-  return '—';
-}
-
-export function formatCorrectAnswerSummary(question: QuizQuestion): string {
-  if (question.type === 'matching') {
-    return question.matchingPairs
-      .map((p) => `${p.left} → ${p.right}`)
-      .join('; ');
-  }
-  if (question.type === 'ordering') {
-    return question.orderingItems
-      .map((item, i) => `${i + 1}. ${item}`)
-      .join(' → ');
-  }
-  return question.correctAnswer.join(', ');
-}
-
 export function FeedbackPanel({
   question,
   userAnswer,
@@ -85,6 +34,7 @@ export function FeedbackPanel({
   const { t } = useI18n();
   const isCorrect = result.status === 'correct';
   const isPartial = result.status === 'partial';
+  const isSkipped = result.status === 'skipped';
 
   const statusHeadline = isCorrect
     ? t.quiz.feedback.correct
@@ -92,7 +42,9 @@ export function FeedbackPanel({
       ? interpolate(t.quiz.feedback.partial, {
           pct: Math.round(result.score * 100),
         })
-      : t.quiz.feedback.incorrect;
+      : isSkipped
+        ? t.quiz.feedback.skipped
+        : t.quiz.feedback.incorrect;
 
   return (
     <section
@@ -101,7 +53,8 @@ export function FeedbackPanel({
         'feedback-reveal mt-6 rounded-[8px] border p-5 sm:p-6',
         isCorrect && 'border-correct-border bg-correct-bg',
         isPartial && 'border-partial-border bg-partial-bg',
-        !isCorrect && !isPartial && 'border-incorrect-border bg-incorrect-bg'
+        isSkipped && 'border-border-strong bg-subtle',
+        !isCorrect && !isPartial && !isSkipped && 'border-incorrect-border bg-incorrect-bg'
       )}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -112,13 +65,16 @@ export function FeedbackPanel({
               'flex h-7 w-7 items-center justify-center rounded-full text-white',
               isCorrect && 'bg-correct',
               isPartial && 'bg-partial',
-              !isCorrect && !isPartial && 'bg-incorrect'
+              isSkipped && 'bg-ink-muted',
+              !isCorrect && !isPartial && !isSkipped && 'bg-incorrect'
             )}
           >
             {isCorrect ? (
               <Check className="h-4 w-4 stroke-[2.5]" />
             ) : isPartial ? (
               <Minus className="h-4 w-4 stroke-[2.5]" />
+            ) : isSkipped ? (
+              <SkipForward className="h-4 w-4 stroke-[2]" />
             ) : (
               <X className="h-4 w-4 stroke-[2.5]" />
             )}
@@ -128,7 +84,8 @@ export function FeedbackPanel({
               'text-base font-semibold',
               isCorrect && 'text-correct',
               isPartial && 'text-partial',
-              !isCorrect && !isPartial && 'text-incorrect'
+              isSkipped && 'text-ink-secondary',
+              !isCorrect && !isPartial && !isSkipped && 'text-incorrect'
             )}
           >
             {statusHeadline}
@@ -142,7 +99,7 @@ export function FeedbackPanel({
         )}
       </div>
 
-      {result.feedback && (
+      {result.feedback.trim().length > 0 && (
         <p className="mt-2.5 text-sm leading-relaxed text-ink">
           {result.feedback}
         </p>
@@ -150,15 +107,17 @@ export function FeedbackPanel({
 
       {!isCorrect && (
         <div className="mt-4 space-y-2 rounded-[6px] border border-border-subtle bg-surface p-3.5 text-sm">
-          <div className="flex items-start gap-2 text-incorrect">
-            <X className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-            <div>
-              <span className="font-medium">{t.quiz.feedback.yourAnswer} </span>
-              <span className="text-ink">
-                {formatUserAnswerSummary(question, userAnswer, t.quiz.feedback)}
-              </span>
+          {!isSkipped && (
+            <div className="flex items-start gap-2 text-incorrect">
+              <X className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <div>
+                <span className="font-medium">{t.quiz.feedback.yourAnswer} </span>
+                <span className="text-ink">
+                  {formatUserAnswerSummary(question, userAnswer, t.quiz.feedback)}
+                </span>
+              </div>
             </div>
-          </div>
+          )}
           <div className="flex items-start gap-2 text-correct">
             <Check className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             <div>

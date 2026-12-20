@@ -156,6 +156,7 @@ pub enum GradingStatus {
     Correct,
     Partial,
     Incorrect,
+    Skipped,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

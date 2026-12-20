@@ -1,5 +1,3 @@
-'use client';
-
 import { BookOpen } from 'lucide-react';
 import { useI18n } from '@/components/AppProviders';
 import type { SourceReference } from '@/lib/schemas/quiz';
@@ -8,12 +6,14 @@ import { cn } from '@/lib/utils';
 interface SourceCitationProps {
   source: SourceReference;
   fallbackExcerpt?: string | null;
+  compact?: boolean;
   className?: string;
 }
 
 export function SourceCitation({
   source,
   fallbackExcerpt,
+  compact = false,
   className,
 }: SourceCitationProps) {
   const { t } = useI18n();
@@ -25,9 +25,45 @@ export function SourceCitation({
   ].filter(Boolean);
 
   const excerpt = source.excerpt?.trim() || null;
+  const shownExcerpt = excerpt ?? fallbackExcerpt ?? null;
 
-  if (sourceParts.length === 0 && !excerpt && !fallbackExcerpt) {
+  if (sourceParts.length === 0 && !shownExcerpt) {
     return null;
+  }
+
+  if (compact) {
+    return (
+      <div
+        className={cn(
+          'rounded-[6px] border border-border-subtle bg-surface px-3 py-2 text-xs text-ink-secondary',
+          className
+        )}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-1.5 font-mono">
+            <BookOpen
+              className="h-3.5 w-3.5 shrink-0 text-accent-text"
+              aria-hidden="true"
+            />
+            <span className="truncate">
+              {sourceParts.length > 0
+                ? sourceParts.join(', ')
+                : t.quiz.feedback.supportingPassage}
+            </span>
+          </div>
+        </div>
+        {shownExcerpt && (
+          <details className="mt-1.5">
+            <summary className="cursor-pointer font-sans text-[11px] font-medium text-accent-text hover:underline">
+              {t.quiz.feedback.viewMatchingSection}
+            </summary>
+            <blockquote className="mt-1.5 border-l-2 border-accent-border bg-canvas/70 px-3 py-1.5 font-sans text-xs leading-relaxed text-ink-secondary">
+              &ldquo;{shownExcerpt}&rdquo;
+            </blockquote>
+          </details>
+        )}
+      </div>
+    );
   }
 
   return (

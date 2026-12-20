@@ -15,7 +15,7 @@ import type { ThemePreference } from '@/lib/theme/theme';
 import { cn } from '@/lib/utils';
 import { AiAccountDialog } from './AiAccountDialog';
 import type { DesktopAiAccountStatus } from '@/lib/tauri/commands';
-import { useI18n, useTheme } from './AppProviders';
+import { useAiAccount, useI18n, useSessionDraft, useTheme } from './AppProviders';
 
 interface AppHeaderProps {
   aiConfig?: DesktopAiAccountStatus | null;
@@ -161,7 +161,7 @@ function ThemeMenuButton() {
 }
 
 export function AppHeader({
-  aiConfig,
+  aiConfig: aiConfigProp,
   onAccountChange,
   externalDialogOpen,
   externalDialogNotice,
@@ -169,8 +169,12 @@ export function AppHeader({
 }: AppHeaderProps) {
   const { pathname } = useLocation();
   const { locale, setLocale, t } = useI18n();
+  const { aiConfig: contextAiConfig, setAiConfig: setContextAiConfig } =
+    useAiAccount();
+  const { hasDraft } = useSessionDraft();
   const [internalOpen, setInternalOpen] = useState(false);
 
+  const aiConfig = aiConfigProp !== undefined ? aiConfigProp : contextAiConfig;
   const isDialogOpen = Boolean(externalDialogOpen || internalOpen);
 
   const handleClose = () => {
@@ -187,11 +191,11 @@ export function AppHeader({
   })();
 
   const isConnected = Boolean(aiConfig?.aiConfigured);
+  const showDraftDot = hasDraft && pathname !== '/new';
 
   return (
     <>
       <header className="border-b border-border-subtle bg-surface">
-        {/* Primary Row: Brand + Desktop Controls / Mobile Primary Actions */}
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-2 px-3 py-2.5 sm:gap-3 sm:px-6 sm:py-3">
           <div className="flex min-w-0 items-center gap-3 sm:gap-5">
             <Link
@@ -211,7 +215,7 @@ export function AppHeader({
 
             <nav
               aria-label={t.nav.primaryAria}
-              className="hidden items-center gap-1 md:flex"
+              className="hidden items-center gap-1 sm:flex"
             >
               <Link
                 to="/"
@@ -227,7 +231,6 @@ export function AppHeader({
             </nav>
           </div>
 
-          {/* Desktop Controls (sm and up) */}
           <div className="hidden shrink-0 items-center gap-2 sm:flex">
             <button
               type="button"
@@ -268,14 +271,20 @@ export function AppHeader({
 
             <Link
               to="/new"
-              className="inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-[6px] bg-accent-solid px-3.5 py-2 text-sm font-medium text-white transition-colors hover:bg-accent-solid-hover"
+              className="relative inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-[6px] bg-accent-solid px-3.5 py-2 text-sm font-medium text-white transition-colors hover:bg-accent-solid-hover"
             >
               <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>{t.nav.newSession}</span>
+              {showDraftDot && (
+                <span
+                  aria-label={t.newSession.draftSavedHint}
+                  title={t.newSession.draftSavedHint}
+                  className="ml-0.5 h-2 w-2 rounded-full bg-white/90"
+                />
+              )}
             </Link>
           </div>
 
-          {/* Mobile Primary Controls (< sm): Language + New Session */}
           <div className="flex shrink-0 items-center gap-1.5 sm:hidden">
             <LanguageToggle
               locale={locale}
@@ -285,15 +294,21 @@ export function AppHeader({
 
             <Link
               to="/new"
-              className="inline-flex min-h-10 items-center gap-1 whitespace-nowrap rounded-[6px] bg-accent-solid px-2.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-accent-solid-hover"
+              className="relative inline-flex min-h-10 items-center gap-1 whitespace-nowrap rounded-[6px] bg-accent-solid px-2.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-accent-solid-hover"
             >
               <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>{t.nav.newSession}</span>
+              {showDraftDot && (
+                <span
+                  aria-label={t.newSession.draftSavedHint}
+                  title={t.newSession.draftSavedHint}
+                  className="h-1.5 w-1.5 rounded-full bg-white/90"
+                />
+              )}
             </Link>
           </div>
         </div>
 
-        {/* Mobile Secondary Utility Row (< sm): Dashboard + Connect AI + Theme + Settings */}
         <div className="flex items-center justify-between gap-2 border-t border-border-subtle bg-canvas/70 px-3 py-1.5 sm:hidden">
           <Link
             to="/"
@@ -348,6 +363,7 @@ export function AppHeader({
         initialNotice={externalDialogNotice}
         onClose={handleClose}
         onUpdated={(next) => {
+          setContextAiConfig(next);
           onAccountChange?.(next);
         }}
       />

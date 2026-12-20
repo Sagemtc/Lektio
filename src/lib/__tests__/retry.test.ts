@@ -84,4 +84,31 @@ describe('retry mistakes helpers', () => {
     expect(getMissedQuestions(quiz)).toHaveLength(0);
     expect(createRetryMistakesSession(quiz, 'Review')).toBeNull();
   });
+
+  it('includes skipped questions in missed questions and retry sessions', () => {
+    const col = createDemoCollection();
+    const quiz = createDemoQuizSession({ collection: col, questionCount: 2 });
+    quiz.status = 'completed';
+    quiz.results = {
+      [quiz.questions[0].id]: {
+        status: 'correct',
+        score: 1,
+        feedback: '',
+        evaluatedBy: 'deterministic',
+      },
+      [quiz.questions[1].id]: {
+        status: 'skipped',
+        score: 0,
+        feedback: '',
+        evaluatedBy: 'deterministic',
+      },
+    };
+
+    const missed = getMissedQuestions(quiz);
+    expect(missed.map((q) => q.id)).toEqual([quiz.questions[1].id]);
+
+    const retry = createRetryMistakesSession(quiz, 'Review');
+    expect(retry?.questions).toHaveLength(1);
+    expect(retry?.questions[0].id).toBe(quiz.questions[1].id);
+  });
 });

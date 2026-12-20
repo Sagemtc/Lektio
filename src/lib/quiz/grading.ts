@@ -111,13 +111,7 @@ export function gradeDeterministicQuestion(
     return {
       status: isCorrect ? 'correct' : 'incorrect',
       score: isCorrect ? 1 : 0,
-      feedback: isCorrect
-        ? isDe
-          ? 'Richtig! Deine Auswahl trifft den Kernpunkt aus dem Material.'
-          : 'Correct! Your selection matches the source material.'
-        : isDe
-          ? 'Nicht ganz richtig.'
-          : 'Not quite right.',
+      feedback: '',
       misconception: isCorrect ? undefined : question.misconceptionNote || undefined,
       evaluatedBy: 'deterministic',
     };
@@ -144,9 +138,7 @@ export function gradeDeterministicQuestion(
       return {
         status: 'correct',
         score: 1,
-        feedback: isDe
-          ? 'Richtig! Alle zutreffenden Aussagen wurden ausgewählt.'
-          : 'Correct! You selected every accurate statement.',
+        feedback: '',
         evaluatedBy: 'deterministic',
       };
     }
@@ -162,8 +154,8 @@ export function gradeDeterministicQuestion(
         status: 'partial',
         score: rounded,
         feedback: isDe
-          ? `Teilweise richtig (${truePositives} von ${expected.size} richtigen Antworten ausgewählt).`
-          : `Partially correct (${truePositives} of ${expected.size} correct options selected).`,
+          ? `${truePositives} von ${expected.size} richtig.`
+          : `${truePositives} of ${expected.size} correct.`,
         misconception: question.misconceptionNote || undefined,
         evaluatedBy: 'deterministic',
       };
@@ -172,7 +164,7 @@ export function gradeDeterministicQuestion(
     return {
       status: 'incorrect',
       score: 0,
-      feedback: isDe ? 'Nicht ganz richtig.' : 'Not quite right.',
+      feedback: '',
       misconception: question.misconceptionNote || undefined,
       evaluatedBy: 'deterministic',
     };
@@ -197,9 +189,7 @@ export function gradeDeterministicQuestion(
       return {
         status: 'correct',
         score: 1,
-        feedback: isDe
-          ? 'Richtig! Alle Lücken wurden korrekt ausgefüllt.'
-          : 'Correct! All blanks match the expected terms.',
+        feedback: '',
         evaluatedBy: 'deterministic',
       };
     }
@@ -210,8 +200,8 @@ export function gradeDeterministicQuestion(
         status: 'partial',
         score,
         feedback: isDe
-          ? `Teilweise richtig (${matchedCount} von ${expectedBlanks.length} Lücken korrekt).`
-          : `Partially correct (${matchedCount} of ${expectedBlanks.length} blanks correct).`,
+          ? `${matchedCount} von ${expectedBlanks.length} Lücken richtig.`
+          : `${matchedCount} of ${expectedBlanks.length} blanks correct.`,
         misconception: question.misconceptionNote || undefined,
         evaluatedBy: 'deterministic',
       };
@@ -220,7 +210,7 @@ export function gradeDeterministicQuestion(
     return {
       status: 'incorrect',
       score: 0,
-      feedback: isDe ? 'Nicht ganz richtig.' : 'Not quite right.',
+      feedback: '',
       misconception: question.misconceptionNote || undefined,
       evaluatedBy: 'deterministic',
     };
@@ -240,9 +230,7 @@ export function gradeDeterministicQuestion(
       return {
         status: 'correct',
         score: 1,
-        feedback: isDe
-          ? 'Richtig! Alle Paare wurden korrekt zugeordnet.'
-          : 'Correct! All pairs are matched accurately.',
+        feedback: '',
         evaluatedBy: 'deterministic',
       };
     }
@@ -253,8 +241,8 @@ export function gradeDeterministicQuestion(
         status: 'partial',
         score,
         feedback: isDe
-          ? `Teilweise richtig (${correctPairs} von ${pairs.length} Zuordnungen korrekt).`
-          : `Partially correct (${correctPairs} of ${pairs.length} pairs matched).`,
+          ? `${correctPairs} von ${pairs.length} Paaren richtig.`
+          : `${correctPairs} of ${pairs.length} pairs matched.`,
         misconception: question.misconceptionNote || undefined,
         evaluatedBy: 'deterministic',
       };
@@ -263,7 +251,7 @@ export function gradeDeterministicQuestion(
     return {
       status: 'incorrect',
       score: 0,
-      feedback: isDe ? 'Nicht ganz richtig.' : 'Not quite right.',
+      feedback: '',
       misconception: question.misconceptionNote || undefined,
       evaluatedBy: 'deterministic',
     };
@@ -283,9 +271,7 @@ export function gradeDeterministicQuestion(
       return {
         status: 'correct',
         score: 1,
-        feedback: isDe
-          ? 'Richtig! Die Reihenfolge stimmt vollständig.'
-          : 'Correct! The sequence is in the right order.',
+        feedback: '',
         evaluatedBy: 'deterministic',
       };
     }
@@ -299,8 +285,8 @@ export function gradeDeterministicQuestion(
         status: 'partial',
         score,
         feedback: isDe
-          ? `Teilweise richtig (${exactMatches} von ${expected.length} Schritten an der richtigen Position).`
-          : `Partially correct (${exactMatches} of ${expected.length} items in the right position).`,
+          ? `${exactMatches} von ${expected.length} richtig positioniert.`
+          : `${exactMatches} of ${expected.length} in order.`,
         misconception: question.misconceptionNote || undefined,
         evaluatedBy: 'deterministic',
       };
@@ -309,7 +295,7 @@ export function gradeDeterministicQuestion(
     return {
       status: 'incorrect',
       score: 0,
-      feedback: isDe ? 'Nicht ganz richtig.' : 'Not quite right.',
+      feedback: '',
       misconception: question.misconceptionNote || undefined,
       evaluatedBy: 'deterministic',
     };
@@ -391,9 +377,7 @@ export function gradeShortAnswerDemoRubric(
     return {
       status: 'correct',
       score: 1,
-      feedback: isDe
-        ? 'Richtig! (Demo-Bewertung: Schlüsselkonzepte erkannt.)'
-        : 'Correct! (Demo rubric: key concepts identified.)',
+      feedback: isDe ? 'Schlüsselkonzepte erkannt.' : 'Key concepts identified.',
       criteriaResults,
       evaluatedBy: 'demo_rubric',
     };
@@ -404,8 +388,8 @@ export function gradeShortAnswerDemoRubric(
       status: 'partial',
       score,
       feedback: isDe
-        ? 'Teilweise richtig. Einige zentrale Konzepte fehlen noch in deiner Erklärung.'
-        : 'Partially correct. Some key concepts from the rubric are still missing.',
+        ? 'Einige Schlüsselkonzepte fehlen noch.'
+        : 'Some key concepts are missing.',
       misconception: question.misconceptionNote || undefined,
       criteriaResults,
       evaluatedBy: 'demo_rubric',
@@ -416,8 +400,8 @@ export function gradeShortAnswerDemoRubric(
     status: 'incorrect',
     score: 0,
     feedback: isDe
-      ? 'Nicht ganz richtig. Vergleiche deine Antwort mit den Bewertungskriterien.'
-      : 'Not quite right. Compare your response with the rubric criteria below.',
+      ? 'Vergleiche deine Antwort mit den Kriterien.'
+      : 'Compare your answer with the criteria.',
     misconception: question.misconceptionNote || undefined,
     criteriaResults,
     evaluatedBy: 'demo_rubric',

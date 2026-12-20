@@ -24,7 +24,7 @@ import {
   disconnectGeminiKey,
   isTauriRuntime,
 } from '@/lib/tauri/commands';
-import { useI18n } from './AppProviders';
+import { useI18n, useSessionDraft } from './AppProviders';
 
 interface PendingImport {
   filename: string;
@@ -40,6 +40,7 @@ export function PrivacyDataControls({
   onDataCleared,
 }: PrivacyDataControlsProps) {
   const { t } = useI18n();
+  const { resetDraft } = useSessionDraft();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
@@ -189,6 +190,7 @@ export function PrivacyDataControls({
     try {
       await storageRepo.clearAllData();
       await disconnectGeminiKey().catch(() => undefined);
+      resetDraft();
       setStatusMsg(t.privacyControls.deleteSuccess);
       onDataCleared?.();
     } catch (err) {

@@ -21,6 +21,9 @@ pub enum AppError {
     #[error("{0}")]
     AiRequest(String),
 
+    #[error("{0}")]
+    Update(String),
+
     #[error("I/O error: {0}")]
     Io(#[from] std::io::Error),
 }
@@ -40,6 +43,7 @@ impl AppError {
             Self::Validation(_) => "VALIDATION_ERROR",
             Self::AiAuthRequired => "AI_AUTH_REQUIRED",
             Self::AiRequest(_) => "AI_REQUEST_ERROR",
+            Self::Update(_) => "UPDATE_ERROR",
             Self::Io(_) => "IO_ERROR",
         }
     }

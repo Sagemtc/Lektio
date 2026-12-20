@@ -4,45 +4,39 @@ import {
   AlertCircle,
   ArrowLeft,
   Check,
-  ExternalLink,
   Loader2,
   RotateCcw,
+  SkipForward,
   Sparkles,
   X,
 } from 'lucide-react';
 import { AppHeader } from '@/components/AppHeader';
-import { useI18n } from '@/components/AppProviders';
-import {
-  formatCorrectAnswerSummary,
-  formatUserAnswerSummary,
-} from '@/components/quiz/FeedbackPanel';
+import { useAiAccount, useI18n } from '@/components/AppProviders';
 import { SourceCitation } from '@/components/quiz/SourceCitation';
 import { SiteFooter } from '@/components/SiteFooter';
 import { ResultBadge, SourceModeBadge } from '@/components/StatusBadge';
 import { createDemoQuizSession } from '@/lib/demo/sample-data';
 import { interpolate } from '@/lib/i18n';
+import {
+  formatCorrectAnswerSummary,
+  formatUserAnswerSummary,
+} from '@/lib/quiz/formatting';
 import { createRetryMistakesSession, getMissedQuestions } from '@/lib/quiz/retry';
 import { findFallbackSourceExcerpt } from '@/lib/quiz/sources';
 import type { LearningCollection } from '@/lib/schemas/document';
 import type { QuizSession } from '@/lib/schemas/quiz';
 import { storageRepo } from '@/lib/storage/tauri-sqlite';
-import {
-  GITHUB_ISSUES_URL,
-  generateQuiz,
-  getAiAccountStatus,
-  openExternalUrl,
-  type DesktopAiAccountStatus,
-} from '@/lib/tauri/commands';
+import { generateQuiz } from '@/lib/tauri/commands';
 import { cn, formatDuration } from '@/lib/utils';
 
 export default function QuizResultsPage() {
   const { quizId } = useParams<{ quizId: string }>();
   const navigate = useNavigate();
   const { t } = useI18n();
+  const { aiConfig } = useAiAccount();
 
   const [quiz, setQuiz] = useState<QuizSession | null>(null);
   const [collection, setCollection] = useState<LearningCollection | null>(null);
-  const [aiConfig, setAiConfig] = useState<DesktopAiAccountStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<'all' | 'review' | 'correct'>('all');
   const [isGeneratingWeak, setIsGeneratingWeak] = useState(false);
@@ -63,15 +57,11 @@ export default function QuizResultsPage() {
         }
       })
       .finally(() => setLoading(false));
-
-    getAiAccountStatus()
-      .then((d) => setAiConfig(d))
-      .catch(() => setAiConfig(null));
   }, [quizId]);
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-canvas p-8 text-sm text-ink-secondary">
+      <div className="min-h-full bg-canvas p-8 text-sm text-ink-secondary">
         {t.results.loadingResults}
       </div>
     );
@@ -98,6 +88,7 @@ export default function QuizResultsPage() {
   let correctCount = 0;
   let partialCount = 0;
   let incorrectCount = 0;
+  let skippedCount = 0;
 
   const topicMap = new Map<string, { scoreSum: number; total: number }>();
 
@@ -107,6 +98,7 @@ export default function QuizResultsPage() {
     scoreSum += score;
     if (res?.status === 'correct') correctCount++;
     else if (res?.status === 'partial') partialCount++;
+    else if (res?.status === 'skipped') skippedCount++;
     else incorrectCount++;
 
     const topic = q.topic || 'General';
@@ -245,11 +237,8 @@ export default function QuizResultsPage() {
   });
 
   return (
-    <div className="flex min-h-screen flex-col bg-canvas">
-      <AppHeader
-        aiConfig={aiConfig}
-        onAccountChange={(next) => setAiConfig(next)}
-      />
+    <div className="flex min-h-full flex-col bg-canvas">
+      <AppHeader />
 
       <main
         id="main-content"
@@ -263,7 +252,7 @@ export default function QuizResultsPage() {
           <span>{t.quiz.backToDashboard}</span>
         </Link>
 
-        <section className="mt-4 rounded-[8px] border border-border-subtle bg-surface p-6 sm:p-8">
+        <section className="mt-4 rounded-[8px] border border-border-subtle bg-surface p-5 sm:p-7">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <p className="font-mono text-xs uppercase tracking-wider text-ink-muted">
@@ -276,7 +265,7 @@ export default function QuizResultsPage() {
             <SourceModeBadge generatedBy={quiz.generatedBy} model={quiz.model} />
           </div>
 
-          <div className="mt-6 grid grid-cols-2 divide-x divide-border-subtle border-y border-border-subtle py-4 sm:grid-cols-4">
+          <div className="mt-5 grid grid-cols-2 divide-x divide-border-subtle border-y border-border-subtle py-4 sm:grid-cols-4">
             <div className="pr-4">
               <p className="text-xs text-ink-muted">{t.results.overallScore}</p>
               <p className="mt-1 font-mono text-2xl font-semibold text-accent-text">
@@ -291,22 +280,26 @@ export default function QuizResultsPage() {
               <p className="mt-1 font-mono text-2xl font-semibold text-correct">
                 {correctCount}
               </p>
-              <p className="text-xs text-ink-secondary">
-                {partialCount > 0
-                  ? interpolate(t.results.partialCountNote, {
-                      count: partialCount,
-                    })
-                  : t.results.fullCredit}
-              </p>
+              {partialCount > 0 && (
+                <p className="text-xs text-ink-secondary">
+                  {interpolate(t.results.partialCountNote, {
+                    count: partialCount,
+                  })}
+                </p>
+              )}
             </div>
             <div className="px-4">
               <p className="text-xs text-ink-muted">{t.results.incorrect}</p>
               <p className="mt-1 font-mono text-2xl font-semibold text-incorrect">
                 {incorrectCount}
               </p>
-              <p className="text-xs text-ink-secondary">
-                {t.results.needsReview}
-              </p>
+              {skippedCount > 0 && (
+                <p className="text-xs text-ink-secondary">
+                  {interpolate(t.results.skippedCountNote, {
+                    count: skippedCount,
+                  })}
+                </p>
+              )}
             </div>
             <div className="pl-4">
               <p className="text-xs text-ink-muted">{t.results.timeSpent}</p>
@@ -316,20 +309,19 @@ export default function QuizResultsPage() {
               <p className="text-xs text-ink-secondary">
                 {quiz.mode === 'exam'
                   ? t.dashboard.examMode
-                  : t.dashboard.practiceMode}{' '}
-                {t.results.modeSuffix}
+                  : t.dashboard.practiceMode}
               </p>
             </div>
           </div>
 
           {topicBreakdown.length > 0 && (
-            <div className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2">
+            <div className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2">
               <div>
                 <h2 className="text-xs font-semibold uppercase tracking-wider text-correct">
                   {t.results.strongTopics}
                 </h2>
                 {strongTopics.length > 0 ? (
-                  <ul className="mt-2.5 space-y-2 text-sm">
+                  <ul className="mt-2 space-y-1.5 text-sm">
                     {strongTopics.map((item) => (
                       <li
                         key={item.topic}
@@ -345,7 +337,7 @@ export default function QuizResultsPage() {
                     ))}
                   </ul>
                 ) : (
-                  <p className="mt-2 text-sm text-ink-muted">
+                  <p className="mt-2 text-xs text-ink-muted">
                     {t.results.strongTopicsEmpty}
                   </p>
                 )}
@@ -356,7 +348,7 @@ export default function QuizResultsPage() {
                   {t.results.weakTopics}
                 </h2>
                 {weakTopics.length > 0 ? (
-                  <ul className="mt-2.5 space-y-2 text-sm">
+                  <ul className="mt-2 space-y-1.5 text-sm">
                     {weakTopics.map((item) => (
                       <li
                         key={item.topic}
@@ -372,7 +364,7 @@ export default function QuizResultsPage() {
                     ))}
                   </ul>
                 ) : (
-                  <p className="mt-2 text-sm text-ink-muted">
+                  <p className="mt-2 text-xs text-ink-muted">
                     {t.results.weakTopicsEmpty}
                   </p>
                 )}
@@ -383,19 +375,19 @@ export default function QuizResultsPage() {
           {weakError && (
             <div
               role="alert"
-              className="mt-5 flex items-center gap-2 rounded-[6px] border border-incorrect-border bg-incorrect-bg p-3 text-sm text-incorrect"
+              className="mt-4 flex items-center gap-2 rounded-[6px] border border-incorrect-border bg-incorrect-bg p-3 text-sm text-incorrect"
             >
               <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>{weakError}</span>
             </div>
           )}
 
-          <div className="mt-6 flex flex-wrap gap-3">
+          <div className="mt-6 flex flex-wrap gap-2.5">
             {missedQuestions.length > 0 && (
               <button
                 type="button"
-                onClick={handleRetryIncorrect}
-                className="inline-flex min-h-11 items-center gap-2 rounded-[6px] bg-accent-solid px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-accent-solid-hover"
+                onClick={() => void handleRetryIncorrect()}
+                className="inline-flex min-h-10 items-center gap-2 rounded-[6px] bg-accent-solid px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-accent-solid-hover"
               >
                 <RotateCcw className="h-4 w-4" aria-hidden="true" />
                 <span>
@@ -409,8 +401,8 @@ export default function QuizResultsPage() {
             <button
               type="button"
               disabled={isGeneratingWeak}
-              onClick={handleGenerateWeakTopicsQuiz}
-              className="inline-flex min-h-11 items-center gap-2 rounded-[6px] border border-accent-border bg-accent-soft px-4 py-2 text-sm font-medium text-accent-text transition-colors hover:bg-accent-soft-hover disabled:opacity-50"
+              onClick={() => void handleGenerateWeakTopicsQuiz()}
+              className="inline-flex min-h-10 items-center gap-2 rounded-[6px] border border-accent-border bg-accent-soft px-4 py-2 text-sm font-medium text-accent-text transition-colors hover:bg-accent-soft-hover disabled:opacity-50"
             >
               {isGeneratingWeak ? (
                 <>
@@ -431,18 +423,25 @@ export default function QuizResultsPage() {
 
             <Link
               to={`/new?collectionId=${encodeURIComponent(quiz.collectionId)}`}
-              className="inline-flex min-h-11 items-center rounded-[6px] border border-border-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-subtle"
+              className="inline-flex min-h-10 items-center rounded-[6px] border border-border-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-subtle"
             >
               {t.results.configureNewQuiz}
+            </Link>
+
+            <Link
+              to="/"
+              className="inline-flex min-h-10 items-center rounded-[6px] border border-border-subtle bg-canvas px-4 py-2 text-sm font-medium text-ink-secondary hover:border-border-strong hover:text-ink"
+            >
+              {t.quiz.backToDashboard}
             </Link>
           </div>
         </section>
 
-        <section className="mt-8" aria-labelledby="review-heading">
+        <section className="mt-7" aria-labelledby="review-heading">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2
               id="review-heading"
-              className="text-lg font-semibold text-ink"
+              className="text-base font-semibold text-ink"
             >
               {t.results.detailedReview}
             </h2>
@@ -482,35 +481,41 @@ export default function QuizResultsPage() {
             </div>
           </div>
 
-          <div className="mt-4 space-y-4">
+          <div className="mt-3.5 space-y-3">
             {visibleQuestions.map((q) => {
               const idx = quiz.questions.indexOf(q);
               const ans = quiz.answers[q.id] ?? {};
               const res = quiz.results[q.id];
               const status = res?.status ?? 'incorrect';
+              const isSkipped = status === 'skipped';
 
               return (
                 <article
                   key={q.id}
-                  className="rounded-[8px] border border-border-subtle bg-surface p-5 sm:p-6"
+                  className="rounded-[8px] border border-border-subtle bg-surface p-4 sm:p-5"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-mono text-xs text-ink-muted">
-                      {interpolate(t.results.questionPrefix, { num: idx + 1 })}{' '}
-                      — {q.topic}
+                      {interpolate(t.results.questionPrefix, { num: idx + 1 })}
+                      {q.topic ? ` · ${q.topic}` : ''}
                     </span>
                     <ResultBadge status={status} />
                   </div>
 
-                  <h3 className="mt-2.5 text-base font-semibold text-ink">
+                  <h3 className="mt-2 text-sm font-semibold text-ink sm:text-base">
                     {q.question}
                   </h3>
 
-                  <div className="mt-3 space-y-2 rounded-[6px] border border-border-subtle bg-canvas p-3.5 text-sm">
+                  <div className="mt-3 space-y-1.5 rounded-[6px] border border-border-subtle bg-canvas p-3 text-sm">
                     <div className="flex items-start gap-2">
                       {status === 'correct' ? (
                         <Check
                           className="mt-0.5 h-4 w-4 shrink-0 text-correct"
+                          aria-hidden="true"
+                        />
+                      ) : isSkipped ? (
+                        <SkipForward
+                          className="mt-0.5 h-4 w-4 shrink-0 text-ink-muted"
                           aria-hidden="true"
                         />
                       ) : (
@@ -520,12 +525,20 @@ export default function QuizResultsPage() {
                         />
                       )}
                       <div>
-                        <span className="font-medium text-ink-secondary">
-                          {t.quiz.feedback.yourAnswer}{' '}
-                        </span>
-                        <span className="text-ink">
-                          {formatUserAnswerSummary(q, ans, t.quiz.feedback)}
-                        </span>
+                        {isSkipped ? (
+                          <span className="text-ink-secondary">
+                            {t.quiz.feedback.skipped}
+                          </span>
+                        ) : (
+                          <>
+                            <span className="font-medium text-ink-secondary">
+                              {t.quiz.feedback.yourAnswer}{' '}
+                            </span>
+                            <span className="text-ink">
+                              {formatUserAnswerSummary(q, ans, t.quiz.feedback)}
+                            </span>
+                          </>
+                        )}
                       </div>
                     </div>
 
@@ -547,16 +560,16 @@ export default function QuizResultsPage() {
                     )}
                   </div>
 
-                  <p className="mt-3 text-sm leading-relaxed text-ink">
-                    <span className="font-semibold">
+                  <p className="mt-2.5 text-sm leading-relaxed text-ink-secondary">
+                    <span className="font-semibold text-ink">
                       {t.quiz.feedback.explanation}{' '}
                     </span>
                     {q.explanation}
                   </p>
 
                   {status !== 'correct' && q.misconceptionNote && (
-                    <p className="mt-1.5 text-sm leading-relaxed text-ink-secondary">
-                      <span className="font-semibold text-ink">
+                    <p className="mt-1 text-xs leading-relaxed text-ink-muted">
+                      <span className="font-semibold text-ink-secondary">
                         {t.quiz.feedback.misconception}{' '}
                       </span>
                       {q.misconceptionNote}
@@ -569,19 +582,9 @@ export default function QuizResultsPage() {
                       q.source,
                       collection
                     )}
-                    className="mt-3 bg-canvas"
+                    compact
+                    className="mt-2.5 bg-canvas"
                   />
-
-                  <div className="mt-3 flex justify-end">
-                    <button
-                      type="button"
-                      onClick={() => void openExternalUrl(GITHUB_ISSUES_URL)}
-                      className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-ink-secondary transition-colors hover:text-accent-text hover:underline"
-                    >
-                      <span>{t.feedback.triggerQuestion}</span>
-                      <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                    </button>
-                  </div>
                 </article>
               );
             })}
@@ -589,7 +592,7 @@ export default function QuizResultsPage() {
         </section>
 
         {quiz.generatedBy === 'gemini' && (
-          <p className="mt-6 text-xs text-ink-muted">{t.results.aiNote}</p>
+          <p className="mt-5 text-xs text-ink-muted">{t.results.aiNote}</p>
         )}
       </main>
 
