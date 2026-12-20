@@ -31,3 +31,7 @@ pnpm-debug.log*
 .DS_Store
 .directory
 Thumbs.db
+
+# Local developer notes
+HANDOFF.md
+handoff.md
