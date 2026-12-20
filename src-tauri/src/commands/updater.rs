@@ -157,6 +157,70 @@ fn trim_release_notes(body: Option<&str>) -> Option<String> {
     Some(format!("{}…", truncated.trim_end()))
 }
 
+fn strip_appimage_mount_paths(value: &str, old_appdir: Option<&str>) -> String {
+    let trimmed_appdir = old_appdir.map(str::trim).filter(|s| !s.is_empty());
+    value
+        .split(':')
+        .filter(|segment| {
+            let s = segment.trim();
+            if s.is_empty() {
+                return false;
+            }
+            if s.contains("/tmp/.mount_") {
+                return false;
+            }
+            if let Some(appdir) = trimmed_appdir {
+                if s.starts_with(appdir) {
+                    return false;
+                }
+            }
+            true
+        })
+        .collect::<Vec<_>>()
+        .join(":")
+}
+
+#[cfg(target_os = "linux")]
+fn configure_clean_relaunch_command(
+    cmd: &mut std::process::Command,
+    parent: &std::path::Path,
+) {
+    use std::process::Stdio;
+
+    let old_appdir = std::env::var("APPDIR").ok();
+    cmd.current_dir(parent)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+
+    for var in [
+        "APPIMAGE",
+        "APPDIR",
+        "ARGV0",
+        "OWD",
+        "GTK_DATA_PREFIX",
+        "GTK_EXE_PREFIX",
+        "GTK_PATH",
+        "GTK_IM_MODULE_FILE",
+        "GSETTINGS_SCHEMA_DIR",
+        "GI_TYPELIB_PATH",
+        "GIO_MODULE_DIR",
+    ] {
+        cmd.env_remove(var);
+    }
+
+    for path_var in ["XDG_DATA_DIRS", "LD_LIBRARY_PATH", "PATH"] {
+        if let Ok(current) = std::env::var(path_var) {
+            let cleaned = strip_appimage_mount_paths(&current, old_appdir.as_deref());
+            if cleaned.is_empty() {
+                cmd.env_remove(path_var);
+            } else {
+                cmd.env(path_var, cleaned);
+            }
+        }
+    }
+}
+
 fn can_install_on_current_platform(asset: &ReleaseAsset) -> bool {
     if !is_trusted_download_url(&asset.browser_download_url) {
         return false;
@@ -368,13 +432,23 @@ pub async fn install_update(
             )));
         }
 
-        std::process::Command::new(&appimage_path)
-            .env_remove("APPIMAGE")
-            .env_remove("APPDIR")
-            .spawn()
-            .map_err(|e| {
+        let mut setsid_cmd = std::process::Command::new("setsid");
+        setsid_cmd.arg("-f").arg(&appimage_path);
+        configure_clean_relaunch_command(&mut setsid_cmd, parent);
+
+        let detached = setsid_cmd
+            .status()
+            .map(|status| status.success())
+            .unwrap_or(false);
+
+        if !detached {
+            let mut direct_cmd = std::process::Command::new(&appimage_path);
+            configure_clean_relaunch_command(&mut direct_cmd, parent);
+            direct_cmd.spawn().map_err(|e| {
                 AppError::Update(format!("Update installed, but restart failed: {e}"))
             })?;
+            tokio::time::sleep(Duration::from_millis(250)).await;
+        }
 
         app.exit(0);
         Ok(())
@@ -485,5 +559,25 @@ mod tests {
             Some("Lektio_1.1.0_x64-setup.exe")
         );
         assert!(select_platform_asset(&assets, "freebsd", "x86_64").is_none());
+    }
+
+    #[test]
+    fn strips_stale_appimage_mount_paths_and_preserves_system_paths() {
+        let raw = "/tmp/.mount_LektioXYZ/usr/share:/usr/local/share:/usr/share:/opt/custom/share";
+        assert_eq!(
+            strip_appimage_mount_paths(raw, Some("/tmp/.mount_LektioXYZ")),
+            "/usr/local/share:/usr/share:/opt/custom/share"
+        );
+
+        let custom_appdir = "/run/user/1000/appdir/usr/lib:/usr/lib:/lib";
+        assert_eq!(
+            strip_appimage_mount_paths(custom_appdir, Some("/run/user/1000/appdir")),
+            "/usr/lib:/lib"
+        );
+
+        assert_eq!(
+            strip_appimage_mount_paths("/tmp/.mount_only/usr/lib", None),
+            ""
+        );
     }
 }
