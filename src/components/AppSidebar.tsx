@@ -132,8 +132,8 @@ function ThemeMenuButton({ openUp = false }: { openUp?: boolean }) {
           role="menu"
           aria-label={t.nav.themeLabel}
           className={cn(
-            'absolute z-50 w-36 rounded-[7px] border border-border-subtle bg-surface p-1 shadow-sm',
-            openUp ? 'bottom-full left-0 mb-1.5' : 'right-0 top-full mt-1.5'
+            'absolute z-50 w-36 rounded-[7px] border border-border-subtle bg-surface p-1 shadow-md',
+            openUp ? 'bottom-full right-0 mb-1.5' : 'right-0 top-full mt-1.5'
           )}
         >
           {themeOptions.map((opt) => {
@@ -223,7 +223,7 @@ export function AppSidebar() {
       {/* Desktop Left Sidebar */}
       <aside
         aria-label={t.nav.sidebarAria}
-        className="hidden w-52 shrink-0 flex-col overflow-hidden border-r border-border-subtle bg-surface sm:flex md:w-56"
+        className="relative z-20 hidden w-52 shrink-0 flex-col border-r border-border-subtle bg-surface sm:flex md:w-56"
       >
         <div className="shrink-0 space-y-3 p-3">
           <Link
