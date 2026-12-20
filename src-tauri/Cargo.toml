@@ -1,6 +1,6 @@
 [package]
 name = "lektio"
-version = "1.0.0"
+version = "1.1.0"
 description = "Local-first active-learning desktop app with Google Gemini"
 authors = ["Lektio"]
 edition = "2021"
