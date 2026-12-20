@@ -4,6 +4,8 @@ import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
+  root: path.resolve(import.meta.dirname, './src'),
+  publicDir: path.resolve(import.meta.dirname, './src/public'),
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: {
@@ -19,7 +21,8 @@ export default defineConfig({
     },
   },
   build: {
-    outDir: 'dist',
+    outDir: path.resolve(import.meta.dirname, './dist'),
+    emptyOutDir: true,
     target: ['es2021', 'chrome100', 'safari15'],
   },
 });
