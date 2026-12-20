@@ -17,7 +17,6 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
-import { AppHeader } from '@/components/AppHeader';
 import {
   useAiAccount,
   useI18n,
@@ -59,10 +58,9 @@ export default function NewSessionPage() {
   const existingCollectionId = searchParams.get('collectionId');
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { preferredQuizLanguage, t } = useI18n();
-  const { aiConfig } = useAiAccount();
+  const { aiConfig, openAiDialog } = useAiAccount();
   const { draft, updateDraft, resetDraft, hasDraft } = useSessionDraft();
 
-  const [accountDialogOpen, setAccountDialogOpen] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [uploadingCount, setUploadingCount] = useState(0);
   const [uploadErrors, setUploadErrors] = useState<
@@ -445,7 +443,7 @@ export default function NewSessionPage() {
         err instanceof Error ? err.message : t.newSession.failedGenError;
       setGenerateError(msg);
       if (!aiConfig?.aiConfigured) {
-        setAccountDialogOpen(true);
+        openAiDialog();
       }
       setIsGenerating(false);
     }
@@ -453,14 +451,6 @@ export default function NewSessionPage() {
 
   return (
     <div className="flex min-h-full flex-col bg-canvas">
-      <AppHeader
-        onAccountChange={(next) => {
-          if (next.aiConfigured) setGenerateError(null);
-        }}
-        externalDialogOpen={accountDialogOpen}
-        onExternalDialogClose={() => setAccountDialogOpen(false)}
-      />
-
       <main
         id="main-content"
         className="mx-auto w-full max-w-4xl flex-1 px-4 py-8 sm:px-6 sm:py-10"
@@ -909,7 +899,7 @@ export default function NewSessionPage() {
               {aiConfig && !aiConfig.aiConfigured && (
                 <button
                   type="button"
-                  onClick={() => setAccountDialogOpen(true)}
+                  onClick={() => openAiDialog()}
                   className="min-h-8 shrink-0 rounded-[5px] border border-accent-border bg-accent-soft px-2.5 py-1 text-xs font-medium text-accent-text hover:bg-accent-soft-hover"
                 >
                   {t.dashboard.connectAiButton}
@@ -1207,7 +1197,7 @@ export default function NewSessionPage() {
                   <>
                     <button
                       type="button"
-                      onClick={() => setAccountDialogOpen(true)}
+                      onClick={() => openAiDialog()}
                       className="inline-flex min-h-10 items-center gap-2 rounded-[6px] border border-accent-border bg-accent-soft px-4 py-2 text-sm font-medium text-accent-text transition-colors hover:bg-accent-soft-hover"
                     >
                       <span>{t.dashboard.connectAiButton}</span>

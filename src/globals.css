@@ -76,7 +76,7 @@
   }
 }
 
-:root:has(> head > meta[name="color-scheme"][content="dark"]),
+:root:where(:has(> head > meta[name="color-scheme"][content="dark"])),
 :root[data-theme="dark"] {
   color-scheme: dark;
 
@@ -114,9 +114,149 @@
   --backdrop: rgba(8, 8, 7, 0.68);
 }
 
-:root:has(> head > meta[name="color-scheme"][content="light"]),
+:root:where(:has(> head > meta[name="color-scheme"][content="light"])),
 :root[data-theme="light"] {
   color-scheme: light;
+}
+
+/* Accent colour presets — light mode */
+:root[data-accent="ocean"] {
+  --accent-solid: #1D4E7A;
+  --accent-solid-hover: #163D60;
+  --accent-text: #1D4E7A;
+  --accent-border: #1D4E7A;
+  --accent-soft: #E8F1F8;
+  --accent-soft-hover: #D6E7F4;
+}
+
+:root[data-accent="amber"] {
+  --accent-solid: #9A4B16;
+  --accent-solid-hover: #7D3B10;
+  --accent-text: #9A4B16;
+  --accent-border: #9A4B16;
+  --accent-soft: #FBF0E6;
+  --accent-soft-hover: #F5E1CE;
+}
+
+:root[data-accent="plum"] {
+  --accent-solid: #5C3478;
+  --accent-solid-hover: #492860;
+  --accent-text: #5C3478;
+  --accent-border: #5C3478;
+  --accent-soft: #F2ECF7;
+  --accent-soft-hover: #E5D9EF;
+}
+
+:root[data-accent="crimson"] {
+  --accent-solid: #8F273B;
+  --accent-solid-hover: #741E2F;
+  --accent-text: #8F273B;
+  --accent-border: #8F273B;
+  --accent-soft: #F9ECEF;
+  --accent-soft-hover: #F2DAE0;
+}
+
+:root[data-accent="slate"] {
+  --accent-solid: #2F3237;
+  --accent-solid-hover: #212428;
+  --accent-text: #2F3237;
+  --accent-border: #4A4E57;
+  --accent-soft: #ECEEEF;
+  --accent-soft-hover: #DFE2E5;
+}
+
+/* Accent colour presets — dark mode (system preference) */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"])[data-accent="ocean"] {
+    --accent-solid: #2B6CA3;
+    --accent-solid-hover: #235A89;
+    --accent-text: #78B7EE;
+    --accent-border: #3D83BF;
+    --accent-soft: #18293A;
+    --accent-soft-hover: #1E3449;
+  }
+
+  :root:not([data-theme="light"])[data-accent="amber"] {
+    --accent-solid: #B85D1F;
+    --accent-solid-hover: #9C4E19;
+    --accent-text: #F0A46B;
+    --accent-border: #CC7235;
+    --accent-soft: #332216;
+    --accent-soft-hover: #422B1C;
+  }
+
+  :root:not([data-theme="light"])[data-accent="plum"] {
+    --accent-solid: #77469B;
+    --accent-solid-hover: #643984;
+    --accent-text: #C49CE6;
+    --accent-border: #8F5CB5;
+    --accent-soft: #291D33;
+    --accent-soft-hover: #352542;
+  }
+
+  :root:not([data-theme="light"])[data-accent="crimson"] {
+    --accent-solid: #AE354C;
+    --accent-solid-hover: #942B3F;
+    --accent-text: #EE8A9B;
+    --accent-border: #C74A62;
+    --accent-soft: #331B20;
+    --accent-soft-hover: #422229;
+  }
+
+  :root:not([data-theme="light"])[data-accent="slate"] {
+    --accent-solid: #4B5058;
+    --accent-solid-hover: #3D4148;
+    --accent-text: #C4C9D1;
+    --accent-border: #686E78;
+    --accent-soft: #26282C;
+    --accent-soft-hover: #303338;
+  }
+}
+
+/* Accent colour presets — explicit dark mode */
+:root[data-theme="dark"][data-accent="ocean"] {
+  --accent-solid: #2B6CA3;
+  --accent-solid-hover: #235A89;
+  --accent-text: #78B7EE;
+  --accent-border: #3D83BF;
+  --accent-soft: #18293A;
+  --accent-soft-hover: #1E3449;
+}
+
+:root[data-theme="dark"][data-accent="amber"] {
+  --accent-solid: #B85D1F;
+  --accent-solid-hover: #9C4E19;
+  --accent-text: #F0A46B;
+  --accent-border: #CC7235;
+  --accent-soft: #332216;
+  --accent-soft-hover: #422B1C;
+}
+
+:root[data-theme="dark"][data-accent="plum"] {
+  --accent-solid: #77469B;
+  --accent-solid-hover: #643984;
+  --accent-text: #C49CE6;
+  --accent-border: #8F5CB5;
+  --accent-soft: #291D33;
+  --accent-soft-hover: #352542;
+}
+
+:root[data-theme="dark"][data-accent="crimson"] {
+  --accent-solid: #AE354C;
+  --accent-solid-hover: #942B3F;
+  --accent-text: #EE8A9B;
+  --accent-border: #C74A62;
+  --accent-soft: #331B20;
+  --accent-soft-hover: #422229;
+}
+
+:root[data-theme="dark"][data-accent="slate"] {
+  --accent-solid: #4B5058;
+  --accent-solid-hover: #3D4148;
+  --accent-text: #C4C9D1;
+  --accent-border: #686E78;
+  --accent-soft: #26282C;
+  --accent-soft-hover: #303338;
 }
 
 @theme inline {

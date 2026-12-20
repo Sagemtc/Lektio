@@ -15,7 +15,6 @@ import {
   RotateCcw,
   Trash2,
 } from 'lucide-react';
-import { AppHeader } from '@/components/AppHeader';
 import { useAiAccount, useI18n } from '@/components/AppProviders';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { SiteFooter } from '@/components/SiteFooter';
@@ -37,12 +36,11 @@ export default function DashboardPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const { t } = useI18n();
-  const { aiConfig } = useAiAccount();
+  const { aiConfig, openAiDialog } = useAiAccount();
 
   const [collections, setCollections] = useState<LearningCollection[]>([]);
   const [quizzes, setQuizzes] = useState<QuizSession[]>([]);
   const [stats, setStats] = useState<DashboardStats | null>(null);
-  const [accountDialogOpen, setAccountDialogOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [deleteTarget, setDeleteTarget] = useState<LearningCollection | null>(
     null
@@ -123,11 +121,6 @@ export default function DashboardPage() {
 
   return (
     <div className="flex min-h-full flex-col bg-canvas">
-      <AppHeader
-        externalDialogOpen={accountDialogOpen}
-        onExternalDialogClose={() => setAccountDialogOpen(false)}
-      />
-
       <main
         id="main-content"
         className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6 sm:py-10"
@@ -176,7 +169,7 @@ export default function DashboardPage() {
               <div className="flex shrink-0 items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setAccountDialogOpen(true)}
+                  onClick={() => openAiDialog()}
                   className="min-h-9 rounded-[6px] bg-accent-solid px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-accent-solid-hover"
                 >
                   {t.dashboard.connectAiButton}
@@ -287,7 +280,7 @@ export default function DashboardPage() {
                 {aiConfig && !aiConfig.aiConfigured && (
                   <button
                     type="button"
-                    onClick={() => setAccountDialogOpen(true)}
+                    onClick={() => openAiDialog()}
                     className="inline-flex min-h-11 items-center gap-2 rounded-[6px] border border-accent-border bg-accent-soft px-4 py-2.5 text-sm font-medium text-accent-text transition-colors hover:bg-accent-soft-hover"
                   >
                     <KeyRound className="h-4 w-4" aria-hidden="true" />
@@ -398,7 +391,7 @@ export default function DashboardPage() {
                       </span>
                       <button
                         type="button"
-                        onClick={() => setAccountDialogOpen(true)}
+                        onClick={() => openAiDialog()}
                         className="inline-flex min-h-8 items-center gap-1.5 rounded-[5px] border border-accent-border bg-accent-soft px-2.5 py-1 text-xs font-medium text-accent-text transition-colors hover:bg-accent-soft-hover"
                       >
                         {t.dashboard.connectAiButton}

@@ -9,6 +9,18 @@
       if (m) m.setAttribute('content', 'light dark');
       delete document.documentElement.dataset.theme;
     }
+    var a = localStorage.getItem('lektio_accent');
+    if (
+      a === 'ocean' ||
+      a === 'amber' ||
+      a === 'plum' ||
+      a === 'crimson' ||
+      a === 'slate'
+    ) {
+      document.documentElement.dataset.accent = a;
+    } else {
+      delete document.documentElement.dataset.accent;
+    }
   } catch {
     // Ignore storage errors
   }

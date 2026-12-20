@@ -23,6 +23,14 @@ import {
   dbSaveQuiz,
 } from '@/lib/tauri/commands';
 
+export const DATA_CHANGE_EVENT = 'lektio:data-change';
+
+function notifyDataChanged(): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(DATA_CHANGE_EVENT));
+  }
+}
+
 class TauriSqliteRepository implements StorageRepository {
   async listCollections(): Promise<LearningCollection[]> {
     return dbListCollections();
@@ -39,6 +47,7 @@ class TauriSqliteRepository implements StorageRepository {
 
   async deleteCollection(id: string): Promise<void> {
     await dbDeleteCollection(id);
+    notifyDataChanged();
   }
 
   async listQuizzes(): Promise<QuizSession[]> {
@@ -56,10 +65,12 @@ class TauriSqliteRepository implements StorageRepository {
 
   async saveQuiz(quiz: QuizSession): Promise<void> {
     await dbSaveQuiz(quiz);
+    notifyDataChanged();
   }
 
   async deleteQuiz(id: string): Promise<void> {
     await dbDeleteQuiz(id);
+    notifyDataChanged();
   }
 
   async getDashboardStats(): Promise<DashboardStats> {
@@ -74,11 +85,14 @@ class TauriSqliteRepository implements StorageRepository {
     payload: ValidatedBackup,
     strategy: ImportConflictStrategy
   ): Promise<ImportSummary> {
-    return dbImportData(payload, strategy);
+    const summary = await dbImportData(payload, strategy);
+    notifyDataChanged();
+    return summary;
   }
 
   async clearAllData(): Promise<void> {
     await dbClearAllData();
+    notifyDataChanged();
   }
 }
 

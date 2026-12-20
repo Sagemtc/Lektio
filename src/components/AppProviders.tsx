@@ -17,6 +17,10 @@ import {
 } from '@/lib/i18n/preferences';
 import type { Locale, QuizLanguagePreference } from '@/lib/i18n/types';
 import {
+  hasCompletedOnboarding,
+  markOnboardingCompleted,
+} from '@/lib/onboarding/state';
+import {
   clearDraftFromSessionStorage,
   createDefaultSessionDraft,
   hasActiveSessionDraft,
@@ -35,10 +39,15 @@ import {
   type UpdateCheckResult,
 } from '@/lib/tauri/commands';
 import {
+  ACCENT_STORAGE_KEY,
   THEME_STORAGE_KEY,
+  applyAccentToDom,
   applyThemeToDom,
+  isAccentColor,
   resolveTheme,
+  setAccentPreference,
   setThemePreference,
+  type AccentColor,
   type ResolvedTheme,
   type ThemePreference,
 } from '@/lib/theme/theme';
@@ -48,6 +57,8 @@ interface ThemeContextValue {
   resolvedTheme: ResolvedTheme;
   systemDark: boolean;
   setTheme: (next: ThemePreference) => void;
+  accent: AccentColor;
+  setAccent: (next: AccentColor) => void;
 }
 
 interface I18nContextValue {
@@ -62,6 +73,10 @@ interface AiAccountContextValue {
   aiConfig: DesktopAiAccountStatus | null;
   setAiConfig: (next: DesktopAiAccountStatus | null) => void;
   refreshAiConfig: () => Promise<void>;
+  dialogOpen: boolean;
+  dialogNotice: string | null;
+  openAiDialog: (notice?: string | null) => void;
+  closeAiDialog: () => void;
 }
 
 type DraftUpdater =
@@ -94,11 +109,18 @@ interface UpdateContextValue {
   dismiss: () => void;
 }
 
+interface OnboardingContextValue {
+  open: boolean;
+  openOnboarding: () => void;
+  completeOnboarding: () => void;
+}
+
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 const I18nContext = createContext<I18nContextValue | null>(null);
 const AiAccountContext = createContext<AiAccountContextValue | null>(null);
 const SessionDraftContext = createContext<SessionDraftContextValue | null>(null);
 const UpdateContext = createContext<UpdateContextValue | null>(null);
+const OnboardingContext = createContext<OnboardingContextValue | null>(null);
 
 const PREF_EVENT = 'lektio:prefs-change';
 
@@ -127,6 +149,15 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
     () => 'system'
   );
 
+  const accent = useSyncExternalStore<AccentColor>(
+    subscribePrefs,
+    () => {
+      const val = window.localStorage.getItem(ACCENT_STORAGE_KEY);
+      return isAccentColor(val) ? val : 'forest';
+    },
+    () => 'forest'
+  );
+
   const systemDark = useSyncExternalStore<boolean>(
     subscribeSystemDark,
     () => window.matchMedia('(prefers-color-scheme: dark)').matches,
@@ -150,19 +181,29 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
   );
 
   const [aiConfig, setAiConfig] = useState<DesktopAiAccountStatus | null>(null);
+  const [aiDialogOpen, setAiDialogOpen] = useState(false);
+  const [aiDialogNotice, setAiDialogNotice] = useState<string | null>(null);
   const [draft, setDraft] = useState<NewSessionDraft>(
     () => loadDraftFromSessionStorage() ?? createDefaultSessionDraft()
   );
 
   const [updateStatus, setUpdateStatus] = useState<UpdateStatus>('idle');
-  const [appVersion, setAppVersion] = useState('1.1.1');
+  const [appVersion, setAppVersion] = useState('1.2.0');
   const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null);
   const [updateError, setUpdateError] = useState<string | null>(null);
   const [updateDismissed, setUpdateDismissed] = useState(false);
 
+  const [onboardingOpen, setOnboardingOpen] = useState<boolean>(
+    () => typeof window !== 'undefined' && !hasCompletedOnboarding()
+  );
+
   useEffect(() => {
     applyThemeToDom(theme);
   }, [theme]);
+
+  useEffect(() => {
+    applyAccentToDom(accent);
+  }, [accent]);
 
   useEffect(() => {
     document.documentElement.lang = locale;
@@ -193,6 +234,16 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
     return () => {
       active = false;
     };
+  }, []);
+
+  const openAiDialog = useCallback((notice?: string | null) => {
+    setAiDialogNotice(notice ?? null);
+    setAiDialogOpen(true);
+  }, []);
+
+  const closeAiDialog = useCallback(() => {
+    setAiDialogOpen(false);
+    setAiDialogNotice(null);
   }, []);
 
   const runUpdateCheck = useCallback(async (userInitiated: boolean) => {
@@ -271,6 +322,11 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
     window.dispatchEvent(new Event(PREF_EVENT));
   }, []);
 
+  const setAccent = useCallback((next: AccentColor) => {
+    setAccentPreference(next);
+    window.dispatchEvent(new Event(PREF_EVENT));
+  }, []);
+
   const setLocale = useCallback((next: Locale) => {
     setStoredLocale(next);
     window.dispatchEvent(new Event(PREF_EVENT));
@@ -295,13 +351,37 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
     setDraft(createDefaultSessionDraft());
   }, []);
 
+  const openOnboarding = useCallback(() => {
+    setOnboardingOpen(true);
+  }, []);
+
+  const completeOnboarding = useCallback(() => {
+    markOnboardingCompleted();
+    setOnboardingOpen(false);
+  }, []);
+
   const hasDraft = useMemo(() => hasActiveSessionDraft(draft), [draft]);
   const resolvedTheme = resolveTheme(theme, systemDark);
   const t = DICTIONARIES[locale];
 
   const aiAccountValue = useMemo<AiAccountContextValue>(
-    () => ({ aiConfig, setAiConfig, refreshAiConfig }),
-    [aiConfig, refreshAiConfig]
+    () => ({
+      aiConfig,
+      setAiConfig,
+      refreshAiConfig,
+      dialogOpen: aiDialogOpen,
+      dialogNotice: aiDialogNotice,
+      openAiDialog,
+      closeAiDialog,
+    }),
+    [
+      aiConfig,
+      refreshAiConfig,
+      aiDialogOpen,
+      aiDialogNotice,
+      openAiDialog,
+      closeAiDialog,
+    ]
   );
 
   const draftValue = useMemo<SessionDraftContextValue>(
@@ -332,9 +412,18 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
     ]
   );
 
+  const onboardingValue = useMemo<OnboardingContextValue>(
+    () => ({
+      open: onboardingOpen,
+      openOnboarding,
+      completeOnboarding,
+    }),
+    [onboardingOpen, openOnboarding, completeOnboarding]
+  );
+
   return (
     <ThemeContext.Provider
-      value={{ theme, resolvedTheme, systemDark, setTheme }}
+      value={{ theme, resolvedTheme, systemDark, setTheme, accent, setAccent }}
     >
       <I18nContext.Provider
         value={{
@@ -348,7 +437,9 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
         <AiAccountContext.Provider value={aiAccountValue}>
           <SessionDraftContext.Provider value={draftValue}>
             <UpdateContext.Provider value={updateValue}>
-              {children}
+              <OnboardingContext.Provider value={onboardingValue}>
+                {children}
+              </OnboardingContext.Provider>
             </UpdateContext.Provider>
           </SessionDraftContext.Provider>
         </AiAccountContext.Provider>
@@ -398,6 +489,15 @@ export function useAppUpdater(): UpdateContextValue {
   const ctx = useContext(UpdateContext);
   if (!ctx) {
     throw new Error('useAppUpdater must be used inside AppProviders');
+  }
+  return ctx;
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function useOnboarding(): OnboardingContextValue {
+  const ctx = useContext(OnboardingContext);
+  if (!ctx) {
+    throw new Error('useOnboarding must be used inside AppProviders');
   }
   return ctx;
 }

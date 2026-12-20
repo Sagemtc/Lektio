@@ -10,7 +10,6 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import { AppHeader } from '@/components/AppHeader';
 import { useAiAccount, useI18n } from '@/components/AppProviders';
 import { SourceCitation } from '@/components/quiz/SourceCitation';
 import { SiteFooter } from '@/components/SiteFooter';
@@ -238,8 +237,6 @@ export default function QuizResultsPage() {
 
   return (
     <div className="flex min-h-full flex-col bg-canvas">
-      <AppHeader />
-
       <main
         id="main-content"
         className="mx-auto w-full max-w-4xl flex-1 px-4 py-8 sm:px-6 sm:py-10"

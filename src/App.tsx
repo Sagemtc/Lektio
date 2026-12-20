@@ -1,6 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router';
 import { AppProviders } from '@/components/AppProviders';
+import { AppSidebar } from '@/components/AppSidebar';
+import { OnboardingTour } from '@/components/OnboardingTour';
 import { UpdateBanner } from '@/components/UpdateBanner';
 import {
   WindowResizeHandles,
@@ -21,6 +23,7 @@ function WindowShell({ children }: { children: React.ReactNode }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const isMaximized = useWindowMaximized();
   const inTauri = isTauriRuntime();
+  const isQuizPlayer = /^\/quiz\/[^/]+$/.test(location.pathname);
 
   useEffect(() => {
     if (scrollRef.current) {
@@ -38,13 +41,17 @@ function WindowShell({ children }: { children: React.ReactNode }) {
       <WindowResizeHandles isMaximized={isMaximized} />
       <WindowTitleBar isMaximized={isMaximized} />
       <UpdateBanner />
-      <div
-        ref={scrollRef}
-        id="app-scroll-container"
-        className="min-h-0 flex-1 overflow-y-auto"
-      >
-        {children}
+      <div className="flex min-h-0 flex-1 flex-col sm:flex-row">
+        {!isQuizPlayer && <AppSidebar />}
+        <div
+          ref={scrollRef}
+          id="app-scroll-container"
+          className="min-h-0 min-w-0 flex-1 overflow-y-auto"
+        >
+          {children}
+        </div>
       </div>
+      <OnboardingTour />
     </div>
   );
 }

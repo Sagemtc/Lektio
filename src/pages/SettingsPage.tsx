@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
-import { Link } from 'react-router';
+import { useEffect } from 'react';
+import { Link, useNavigate } from 'react-router';
 import {
   Check,
+  Compass,
   Download,
   ExternalLink,
   Globe,
@@ -14,11 +15,11 @@ import {
   Shield,
   Sun,
 } from 'lucide-react';
-import { AppHeader } from '@/components/AppHeader';
 import {
   useAiAccount,
   useAppUpdater,
   useI18n,
+  useOnboarding,
   useTheme,
 } from '@/components/AppProviders';
 import { PrivacyDataControls } from '@/components/PrivacyDataControls';
@@ -26,11 +27,17 @@ import { SiteFooter } from '@/components/SiteFooter';
 import { interpolate } from '@/lib/i18n';
 import type { Locale, QuizLanguagePreference } from '@/lib/i18n/types';
 import { GITHUB_ISSUES_URL, openExternalUrl } from '@/lib/tauri/commands';
-import type { ThemePreference } from '@/lib/theme/theme';
+import {
+  ACCENT_COLORS,
+  ACCENT_SWATCHES,
+  type ThemePreference,
+} from '@/lib/theme/theme';
 import { cn } from '@/lib/utils';
 
 export default function SettingsPage() {
-  const { theme, systemDark, setTheme } = useTheme();
+  const navigate = useNavigate();
+  const { theme, resolvedTheme, systemDark, setTheme, accent, setAccent } =
+    useTheme();
   const {
     locale,
     setLocale,
@@ -38,10 +45,9 @@ export default function SettingsPage() {
     setPreferredQuizLanguage,
     t,
   } = useI18n();
-  const { aiConfig, refreshAiConfig } = useAiAccount();
+  const { aiConfig, refreshAiConfig, openAiDialog } = useAiAccount();
   const updater = useAppUpdater();
-
-  const [aiDialogOpen, setAiDialogOpen] = useState(false);
+  const { openOnboarding } = useOnboarding();
 
   useEffect(() => {
     document.title = t.settings.pageTitle;
@@ -114,11 +120,6 @@ export default function SettingsPage() {
 
   return (
     <div className="flex min-h-full flex-col bg-canvas">
-      <AppHeader
-        externalDialogOpen={aiDialogOpen}
-        onExternalDialogClose={() => setAiDialogOpen(false)}
-      />
-
       <main
         id="main-content"
         className="mx-auto w-full max-w-4xl flex-1 px-4 py-8 sm:px-6 sm:py-10"
@@ -191,6 +192,56 @@ export default function SettingsPage() {
                   </button>
                 );
               })}
+            </div>
+
+            <div className="mt-5 border-t border-border-subtle pt-5">
+              <h3 className="text-sm font-semibold text-ink">
+                {t.settings.accentTitle}
+              </h3>
+              <p className="mt-0.5 text-xs text-ink-secondary">
+                {t.settings.accentDesc}
+              </p>
+
+              <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                {ACCENT_COLORS.map((color) => {
+                  const active = accent === color;
+                  const swatch =
+                    resolvedTheme === 'dark'
+                      ? ACCENT_SWATCHES[color].dark
+                      : ACCENT_SWATCHES[color].light;
+                  return (
+                    <button
+                      key={color}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setAccent(color)}
+                      className={cn(
+                        'flex min-h-10 items-center justify-between gap-2 rounded-[6px] border px-3 py-2 text-left text-sm font-medium transition-colors',
+                        active
+                          ? 'border-accent-border bg-accent-soft text-accent-text'
+                          : 'border-border-subtle bg-canvas text-ink hover:border-border-strong'
+                      )}
+                    >
+                      <span className="flex min-w-0 items-center gap-2.5">
+                        <span
+                          aria-hidden="true"
+                          style={{ backgroundColor: swatch }}
+                          className="h-4 w-4 shrink-0 rounded-full ring-1 ring-black/15"
+                        />
+                        <span className="truncate">
+                          {t.settings.accents[color]}
+                        </span>
+                      </span>
+                      {active && (
+                        <Check
+                          className="h-4 w-4 shrink-0 text-accent-text"
+                          aria-hidden="true"
+                        />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </section>
 
@@ -390,7 +441,7 @@ export default function SettingsPage() {
 
             <button
               type="button"
-              onClick={() => setAiDialogOpen(true)}
+              onClick={() => openAiDialog()}
               className="min-h-10 shrink-0 rounded-[6px] border border-accent-border bg-accent-soft px-4 py-2 text-sm font-medium text-accent-text transition-colors hover:bg-accent-soft-hover"
             >
               {t.settings.manageAiAccount}
@@ -423,6 +474,38 @@ export default function SettingsPage() {
           </section>
 
           <PrivacyDataControls onDataCleared={() => void refreshAiConfig()} />
+
+          <section
+            aria-labelledby="settings-welcome-heading"
+            className="flex flex-col justify-between gap-4 rounded-[8px] border border-border-subtle bg-surface p-5 sm:flex-row sm:items-center sm:p-6"
+          >
+            <div>
+              <h2
+                id="settings-welcome-heading"
+                className="flex items-center gap-2 text-base font-semibold text-ink"
+              >
+                <Compass
+                  className="h-4 w-4 text-accent-text"
+                  aria-hidden="true"
+                />
+                <span>{t.settings.welcomeGuideTitle}</span>
+              </h2>
+              <p className="mt-0.5 text-sm text-ink-secondary">
+                {t.settings.welcomeGuideDesc}
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                navigate('/');
+                openOnboarding();
+              }}
+              className="min-h-10 shrink-0 rounded-[6px] border border-border-strong bg-surface px-4 py-2 text-sm font-medium text-ink transition-colors hover:bg-subtle"
+            >
+              {t.settings.replayWelcomeGuide}
+            </button>
+          </section>
 
           <section
             aria-labelledby="settings-feedback-heading"

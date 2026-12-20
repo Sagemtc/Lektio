@@ -45,9 +45,14 @@ export const en = {
   },
   nav: {
     primaryAria: 'Primary',
+    sidebarAria: 'Main sidebar',
     dashboard: 'Dashboard',
+    privacy: 'Privacy',
     settings: 'Settings',
     settingsTooltip: 'Settings',
+    updateAvailableDot: 'Update available',
+    savedTests: 'Saved tests',
+    noSavedTests: 'No saved tests yet',
     newSession: 'New session',
     newSessionShort: 'New',
     aiAccount: 'AI Account',
@@ -332,6 +337,19 @@ export const en = {
     themeDarkDesc: 'Warm charcoal',
     themeSystem: 'System',
     themeSystemDesc: 'Match OS',
+    accentTitle: 'Accent colour',
+    accentDesc: 'Highlight colour across buttons, nav, and selections.',
+    accents: {
+      forest: 'Forest',
+      ocean: 'Ocean',
+      amber: 'Amber',
+      plum: 'Plum',
+      crimson: 'Crimson',
+      slate: 'Slate',
+    },
+    welcomeGuideTitle: 'Welcome guide',
+    welcomeGuideDesc: 'Replay the quick overview of Lektio’s main controls.',
+    replayWelcomeGuide: 'Show welcome guide',
     websiteLangTitle: 'App language',
     websiteLangDesc: 'Interface text only.',
     langNote: 'Never translates your documents.',
@@ -434,6 +452,30 @@ export const en = {
     s5Title: '5. Export & deletion',
     s5Body: 'Export/import JSON backups or erase all local data anytime in Settings.',
     goToSettings: 'Open Settings',
+  },
+  onboarding: {
+    welcomeEyebrow: 'Welcome to Lektio',
+    welcomeTitle: 'Hey, welcome to Lektio!',
+    welcomeBody:
+      'Lektio is your local-first, AI-powered learning tool. Import notes, slides, or PDFs—or describe any topic—and practice with interactive quizzes and cited feedback.',
+    startTour: 'Show me around',
+    skipTour: 'Skip',
+    back: 'Back',
+    next: 'Next',
+    finish: 'Get started',
+    stepCounter: '{current} of {total}',
+    step1Title: 'Create a new quiz',
+    step1Body:
+      'Upload PDFs, slides, notes, or images—or type a topic like Maths—then choose difficulty, question count, and Practice or Exam mode.',
+    step2Title: 'Your dashboard',
+    step2Body:
+      'Track your collections, progress stats, and recent quizzes here—or try the built-in sample quiz offline anytime.',
+    step3Title: 'Connect Gemini AI',
+    step3Body:
+      'Add your Google AI Studio key to generate quizzes from your own material. Keys stay safely in your OS credential store.',
+    step4Title: 'Settings & themes',
+    step4Body:
+      'Switch between Light/Dark mode, pick your accent colour, change language, check for updates, or export JSON backups.',
   },
 } as const;
 

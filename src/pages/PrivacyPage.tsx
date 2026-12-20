@@ -1,7 +1,6 @@
 import { useEffect } from 'react';
 import { Link } from 'react-router';
 import { ArrowLeft, ShieldCheck } from 'lucide-react';
-import { AppHeader } from '@/components/AppHeader';
 import { useI18n } from '@/components/AppProviders';
 import { SiteFooter } from '@/components/SiteFooter';
 
@@ -22,8 +21,6 @@ export default function PrivacyPage() {
 
   return (
     <div className="flex min-h-full flex-col bg-canvas">
-      <AppHeader />
-
       <main
         id="main-content"
         className="mx-auto w-full max-w-3xl flex-1 px-4 py-8 sm:px-6 sm:py-10"
