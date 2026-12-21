@@ -1,6 +1,6 @@
 {
   "name": "lektio-learning-platform",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Modern AI-powered interactive document learning desktop application",
   "private": true,
   "scripts": {
