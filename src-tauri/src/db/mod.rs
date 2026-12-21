@@ -74,6 +74,27 @@ impl Database {
                 key TEXT PRIMARY KEY,
                 value TEXT NOT NULL
             );
+
+            CREATE TABLE IF NOT EXISTS review_cards (
+                id TEXT PRIMARY KEY,
+                collection_id TEXT NOT NULL,
+                due_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                payload_json TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_review_cards_collection_id
+                ON review_cards(collection_id);
+            CREATE INDEX IF NOT EXISTS idx_review_cards_due_at
+                ON review_cards(due_at);
+
+            CREATE TABLE IF NOT EXISTS study_guides (
+                id TEXT PRIMARY KEY,
+                collection_id TEXT NOT NULL UNIQUE,
+                updated_at TEXT NOT NULL,
+                payload_json TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_study_guides_collection_id
+                ON study_guides(collection_id);
             ",
         )?;
         Ok(())

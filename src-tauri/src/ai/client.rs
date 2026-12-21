@@ -4,15 +4,24 @@ use reqwest::StatusCode;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use crate::error::{AppError, AppResult};
+use crate::models::mastery::{
+    FeynmanCheckRequest, FeynmanCheckResponse, GeminiStudyGuideResponse, GenerateStudyGuideRequest,
+    TutorChatRequest, TutorChatResponse,
+};
 use crate::models::quiz::{
     GeminiQuizResponse, GeminiShortAnswerGrading, GenerateQuizRequest, QuizQuestion,
 };
 use super::models::normalize_gemini_model;
 use super::prompts::{
-    build_quiz_generation_prompt, build_short_answer_grading_prompt, GRADING_SYSTEM_PROMPT,
-    IMAGE_OCR_PROMPT,
+    build_feynman_check_prompt, build_quiz_generation_prompt, build_short_answer_grading_prompt,
+    build_socratic_tutor_prompt, build_study_guide_prompt, FEYNMAN_CHECK_SYSTEM_PROMPT,
+    GRADING_SYSTEM_PROMPT, IMAGE_OCR_PROMPT, SOCRATIC_TUTOR_SYSTEM_PROMPT,
+    STUDY_GUIDE_SYSTEM_PROMPT,
 };
-use super::schema::{quiz_response_json_schema, short_answer_grading_json_schema};
+use super::schema::{
+    feynman_check_json_schema, quiz_response_json_schema, short_answer_grading_json_schema,
+    socratic_tutor_json_schema, study_guide_json_schema,
+};
 
 const GEMINI_BASE_URL: &str = "https://generativelanguage.googleapis.com/v1beta";
 
@@ -176,6 +185,98 @@ impl GeminiClient {
             .post_generate_content(&target_model, api_key, &body)
             .await?;
         parse_json_safely::<GeminiShortAnswerGrading>(&raw_text)
+    }
+
+    pub async fn generate_study_guide(
+        &self,
+        request: &GenerateStudyGuideRequest,
+        context_text: &str,
+        api_key: &str,
+        model: &str,
+    ) -> AppResult<(GeminiStudyGuideResponse, String)> {
+        let target_model = normalize_gemini_model(Some(model));
+        let user_prompt = build_study_guide_prompt(request, context_text);
+        let schema = study_guide_json_schema();
+
+        let body = json!({
+            "systemInstruction": {
+                "parts": [{ "text": STUDY_GUIDE_SYSTEM_PROMPT }]
+            },
+            "contents": [{
+                "role": "user",
+                "parts": [{ "text": user_prompt }]
+            }],
+            "generationConfig": {
+                "responseMimeType": "application/json",
+                "responseJsonSchema": schema
+            }
+        });
+
+        let raw_text = self
+            .post_generate_content(&target_model, api_key, &body)
+            .await?;
+        let parsed = parse_json_safely::<GeminiStudyGuideResponse>(&raw_text)?;
+        Ok((parsed, target_model))
+    }
+
+    pub async fn ask_socratic_tutor(
+        &self,
+        request: &TutorChatRequest,
+        api_key: &str,
+        model: &str,
+    ) -> AppResult<TutorChatResponse> {
+        let target_model = normalize_gemini_model(Some(model));
+        let user_prompt = build_socratic_tutor_prompt(request);
+        let schema = socratic_tutor_json_schema();
+
+        let body = json!({
+            "systemInstruction": {
+                "parts": [{ "text": SOCRATIC_TUTOR_SYSTEM_PROMPT }]
+            },
+            "contents": [{
+                "role": "user",
+                "parts": [{ "text": user_prompt }]
+            }],
+            "generationConfig": {
+                "responseMimeType": "application/json",
+                "responseJsonSchema": schema
+            }
+        });
+
+        let raw_text = self
+            .post_generate_content(&target_model, api_key, &body)
+            .await?;
+        parse_json_safely::<TutorChatResponse>(&raw_text)
+    }
+
+    pub async fn evaluate_feynman_explanation(
+        &self,
+        request: &FeynmanCheckRequest,
+        api_key: &str,
+        model: &str,
+    ) -> AppResult<FeynmanCheckResponse> {
+        let target_model = normalize_gemini_model(Some(model));
+        let user_prompt = build_feynman_check_prompt(request);
+        let schema = feynman_check_json_schema();
+
+        let body = json!({
+            "systemInstruction": {
+                "parts": [{ "text": FEYNMAN_CHECK_SYSTEM_PROMPT }]
+            },
+            "contents": [{
+                "role": "user",
+                "parts": [{ "text": user_prompt }]
+            }],
+            "generationConfig": {
+                "responseMimeType": "application/json",
+                "responseJsonSchema": schema
+            }
+        });
+
+        let raw_text = self
+            .post_generate_content(&target_model, api_key, &body)
+            .await?;
+        parse_json_safely::<FeynmanCheckResponse>(&raw_text)
     }
 
     pub async fn transcribe_image(

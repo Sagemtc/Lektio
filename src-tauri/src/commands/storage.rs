@@ -5,6 +5,7 @@ use crate::models::backup::{
     DashboardStats, ExportFileSummary, ImportConflictStrategy, ImportSummary, LektioDataExport,
 };
 use crate::models::document::LearningCollection;
+use crate::models::mastery::{ReviewCard, StudyGuide};
 use crate::models::quiz::QuizSession;
 use crate::AppState;
 
@@ -99,4 +100,61 @@ pub fn db_import_data(
 #[tauri::command]
 pub fn db_clear_all_data(state: State<'_, AppState>) -> AppResult<()> {
     state.db.clear_all_data()
+}
+
+#[tauri::command]
+pub fn db_list_review_cards(state: State<'_, AppState>) -> AppResult<Vec<ReviewCard>> {
+    state.db.list_review_cards()
+}
+
+#[tauri::command]
+pub fn db_list_review_cards_by_collection(
+    state: State<'_, AppState>,
+    collection_id: String,
+) -> AppResult<Vec<ReviewCard>> {
+    state.db.list_review_cards_by_collection(&collection_id)
+}
+
+#[tauri::command]
+pub fn db_list_due_review_cards(
+    state: State<'_, AppState>,
+    now_iso: String,
+) -> AppResult<Vec<ReviewCard>> {
+    state.db.list_due_review_cards(&now_iso)
+}
+
+#[tauri::command]
+pub fn db_save_review_card(state: State<'_, AppState>, card: ReviewCard) -> AppResult<()> {
+    state.db.save_review_card(&card)
+}
+
+#[tauri::command]
+pub fn db_save_review_cards_batch(
+    state: State<'_, AppState>,
+    cards: Vec<ReviewCard>,
+) -> AppResult<()> {
+    state.db.save_review_cards_batch(&cards)
+}
+
+#[tauri::command]
+pub fn db_delete_review_card(state: State<'_, AppState>, id: String) -> AppResult<()> {
+    state.db.delete_review_card(&id)
+}
+
+#[tauri::command]
+pub fn db_get_study_guide_by_collection(
+    state: State<'_, AppState>,
+    collection_id: String,
+) -> AppResult<Option<StudyGuide>> {
+    state.db.get_study_guide_by_collection(&collection_id)
+}
+
+#[tauri::command]
+pub fn db_save_study_guide(state: State<'_, AppState>, guide: StudyGuide) -> AppResult<()> {
+    state.db.save_study_guide(&guide)
+}
+
+#[tauri::command]
+pub fn db_delete_study_guide(state: State<'_, AppState>, id: String) -> AppResult<()> {
+    state.db.delete_study_guide(&id)
 }

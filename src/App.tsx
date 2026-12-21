@@ -11,11 +11,13 @@ import {
 } from '@/components/WindowTitleBar';
 import { isTauriRuntime } from '@/lib/tauri/commands';
 import { cn } from '@/lib/utils';
+import CollectionHubPage from '@/pages/CollectionHubPage';
 import DashboardPage from '@/pages/DashboardPage';
 import NewSessionPage from '@/pages/NewSessionPage';
 import PrivacyPage from '@/pages/PrivacyPage';
 import QuizPlayerPage from '@/pages/QuizPlayerPage';
 import QuizResultsPage from '@/pages/QuizResultsPage';
+import ReviewPage from '@/pages/ReviewPage';
 import SettingsPage from '@/pages/SettingsPage';
 
 function WindowShell({ children }: { children: React.ReactNode }) {
@@ -65,6 +67,8 @@ export default function App() {
       <WindowShell>
         <Routes>
           <Route path="/" element={<DashboardPage />} />
+          <Route path="/collection/:collectionId" element={<CollectionHubPage />} />
+          <Route path="/review" element={<ReviewPage />} />
           <Route path="/new" element={<NewSessionPage />} />
           <Route path="/quiz/:quizId" element={<QuizPlayerPage />} />
           <Route path="/quiz/:quizId/results" element={<QuizResultsPage />} />

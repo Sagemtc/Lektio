@@ -41,6 +41,8 @@ export const LearningCollectionSchema = z.object({
   description: z.string().optional(),
   studyPrompt: z.string().optional(),
   teacherNotes: z.string().optional(),
+  examDate: z.string().optional(),
+  targetGrade: z.string().optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
   documents: z.array(ProcessedDocumentSchema),

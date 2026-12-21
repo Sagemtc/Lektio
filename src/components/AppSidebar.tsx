@@ -4,6 +4,7 @@ import {
   BookOpen,
   Check,
   KeyRound,
+  Layers,
   LayoutDashboard,
   Monitor,
   Moon,
@@ -184,10 +185,11 @@ export function AppSidebar() {
   const { hasDraft } = useSessionDraft();
   const updater = useAppUpdater();
   const [savedQuizzes, setSavedQuizzes] = useState<QuizSession[]>([]);
+  const [dueCount, setDueCount] = useState(0);
 
   useEffect(() => {
     let active = true;
-    const loadQuizzes = () => {
+    const loadSidebarData = () => {
       storageRepo
         .listQuizzes()
         .then((qzs) => {
@@ -196,13 +198,21 @@ export function AppSidebar() {
         .catch(() => {
           // Keep current list on transient error
         });
+      storageRepo
+        .listDueReviewCards()
+        .then((dueCards) => {
+          if (active) setDueCount(dueCards.length);
+        })
+        .catch(() => {
+          // Keep current due count on transient error
+        });
     };
 
-    loadQuizzes();
-    window.addEventListener(DATA_CHANGE_EVENT, loadQuizzes);
+    loadSidebarData();
+    window.addEventListener(DATA_CHANGE_EVENT, loadSidebarData);
     return () => {
       active = false;
-      window.removeEventListener(DATA_CHANGE_EVENT, loadQuizzes);
+      window.removeEventListener(DATA_CHANGE_EVENT, loadSidebarData);
     };
   }, [pathname]);
 
@@ -265,6 +275,25 @@ export function AppSidebar() {
             >
               <LayoutDashboard className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span className="truncate">{t.nav.dashboard}</span>
+            </Link>
+
+            <Link
+              to="/review"
+              data-tour="daily-review"
+              className={cn(
+                'flex min-h-9 items-center gap-2.5 rounded-[6px] px-2.5 py-1.5 text-sm font-medium transition-colors',
+                pathname === '/review'
+                  ? 'bg-accent-soft text-accent-text'
+                  : 'text-ink-secondary hover:bg-canvas hover:text-ink'
+              )}
+            >
+              <Layers className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="truncate">{t.v2Review.navLabel}</span>
+              {dueCount > 0 && (
+                <span className="ml-auto rounded-full bg-accent-solid px-1.5 py-0.5 font-mono text-[10px] font-semibold leading-none text-white">
+                  {dueCount > 99 ? '99+' : dueCount}
+                </span>
+              )}
             </Link>
 
             <Link

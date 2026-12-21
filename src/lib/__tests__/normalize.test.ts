@@ -13,6 +13,7 @@ const base: Omit<GeminiQuestion, 'type' | 'question' | 'options' | 'correctAnswe
   orderingItems: [],
   explanation: 'Explanation',
   misconceptionNote: 'Misconception',
+  hints: [],
   source: { filename: 'doc.md', page: 1, section: 'Sec', excerpt: null },
 };
 

@@ -1,5 +1,6 @@
 import { BookOpen } from 'lucide-react';
 import { useI18n } from '@/components/AppProviders';
+import { RichText } from '@/components/RichText';
 import type { SourceReference } from '@/lib/schemas/quiz';
 import { cn } from '@/lib/utils';
 
@@ -58,7 +59,7 @@ export function SourceCitation({
               {t.quiz.feedback.viewMatchingSection}
             </summary>
             <blockquote className="mt-1.5 border-l-2 border-accent-border bg-canvas/70 px-3 py-1.5 font-sans text-xs leading-relaxed text-ink-secondary">
-              &ldquo;{shownExcerpt}&rdquo;
+              <RichText text={shownExcerpt} />
             </blockquote>
           </details>
         )}
@@ -92,7 +93,7 @@ export function SourceCitation({
             {t.quiz.feedback.supportingPassage}
           </p>
           <blockquote className="mt-1 border-l-2 border-accent-border bg-canvas/70 px-3 py-2 font-sans text-xs leading-relaxed text-ink-secondary">
-            &ldquo;{excerpt}&rdquo;
+            <RichText text={excerpt} />
           </blockquote>
         </div>
       ) : (
@@ -102,7 +103,7 @@ export function SourceCitation({
               {t.quiz.feedback.viewMatchingSection}
             </summary>
             <blockquote className="mt-1.5 border-l-2 border-border-strong bg-canvas/70 px-3 py-2 font-sans text-xs leading-relaxed text-ink-secondary">
-              &ldquo;{fallbackExcerpt}&rdquo;
+              <RichText text={fallbackExcerpt} />
             </blockquote>
           </details>
         )

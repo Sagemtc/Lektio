@@ -59,4 +59,8 @@ pub struct LearningCollection {
     pub topics: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub is_demo: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exam_date: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target_grade: Option<String>,
 }

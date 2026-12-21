@@ -8,6 +8,7 @@ use crate::models::backup::{
     TopicStat,
 };
 use crate::models::document::LearningCollection;
+use crate::models::mastery::{ReviewCard, StudyGuide};
 use crate::models::quiz::{GeneratedBy, QuizSession, QuizStatus};
 use super::Database;
 
@@ -64,6 +65,14 @@ impl Database {
         let mut conn = self.lock_conn()?;
         let tx = conn.transaction()?;
         tx.execute("DELETE FROM quizzes WHERE collection_id = ?1", params![id])?;
+        tx.execute(
+            "DELETE FROM review_cards WHERE collection_id = ?1",
+            params![id],
+        )?;
+        tx.execute(
+            "DELETE FROM study_guides WHERE collection_id = ?1",
+            params![id],
+        )?;
         tx.execute("DELETE FROM collections WHERE id = ?1", params![id])?;
         tx.commit()?;
         Ok(())
@@ -140,6 +149,143 @@ impl Database {
         Ok(())
     }
 
+    pub fn list_review_cards(&self) -> AppResult<Vec<ReviewCard>> {
+        let conn = self.lock_conn()?;
+        let mut stmt = conn.prepare(
+            "SELECT payload_json FROM review_cards ORDER BY due_at ASC, updated_at DESC",
+        )?;
+        let rows = stmt.query_map([], |row| row.get::<_, String>(0))?;
+        let mut items = Vec::new();
+        for row in rows {
+            let json = row?;
+            let card: ReviewCard = serde_json::from_str(&json)?;
+            items.push(card);
+        }
+        Ok(items)
+    }
+
+    pub fn list_review_cards_by_collection(
+        &self,
+        collection_id: &str,
+    ) -> AppResult<Vec<ReviewCard>> {
+        let conn = self.lock_conn()?;
+        let mut stmt = conn.prepare(
+            "SELECT payload_json FROM review_cards WHERE collection_id = ?1 ORDER BY due_at ASC, updated_at DESC",
+        )?;
+        let rows = stmt.query_map(params![collection_id], |row| row.get::<_, String>(0))?;
+        let mut items = Vec::new();
+        for row in rows {
+            let json = row?;
+            let card: ReviewCard = serde_json::from_str(&json)?;
+            items.push(card);
+        }
+        Ok(items)
+    }
+
+    pub fn list_due_review_cards(&self, now_iso: &str) -> AppResult<Vec<ReviewCard>> {
+        let conn = self.lock_conn()?;
+        let mut stmt = conn.prepare(
+            "SELECT payload_json FROM review_cards WHERE due_at <= ?1 ORDER BY due_at ASC",
+        )?;
+        let rows = stmt.query_map(params![now_iso], |row| row.get::<_, String>(0))?;
+        let mut items = Vec::new();
+        for row in rows {
+            let json = row?;
+            let card: ReviewCard = serde_json::from_str(&json)?;
+            items.push(card);
+        }
+        Ok(items)
+    }
+
+    pub fn save_review_card(&self, card: &ReviewCard) -> AppResult<()> {
+        let json = serde_json::to_string(card)?;
+        let conn = self.lock_conn()?;
+        conn.execute(
+            "INSERT INTO review_cards (id, collection_id, due_at, updated_at, payload_json)
+             VALUES (?1, ?2, ?3, ?4, ?5)
+             ON CONFLICT(id) DO UPDATE SET
+               collection_id = excluded.collection_id,
+               due_at = excluded.due_at,
+               updated_at = excluded.updated_at,
+               payload_json = excluded.payload_json",
+            params![card.id, card.collection_id, card.due_at, card.updated_at, json],
+        )?;
+        Ok(())
+    }
+
+    pub fn save_review_cards_batch(&self, cards: &[ReviewCard]) -> AppResult<()> {
+        let mut conn = self.lock_conn()?;
+        let tx = conn.transaction()?;
+        {
+            let mut stmt = tx.prepare(
+                "INSERT INTO review_cards (id, collection_id, due_at, updated_at, payload_json)
+                 VALUES (?1, ?2, ?3, ?4, ?5)
+                 ON CONFLICT(id) DO UPDATE SET
+                   collection_id = excluded.collection_id,
+                   due_at = excluded.due_at,
+                   updated_at = excluded.updated_at,
+                   payload_json = excluded.payload_json",
+            )?;
+            for card in cards {
+                let json = serde_json::to_string(card)?;
+                stmt.execute(params![
+                    card.id,
+                    card.collection_id,
+                    card.due_at,
+                    card.updated_at,
+                    json
+                ])?;
+            }
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    pub fn delete_review_card(&self, id: &str) -> AppResult<()> {
+        let conn = self.lock_conn()?;
+        conn.execute("DELETE FROM review_cards WHERE id = ?1", params![id])?;
+        Ok(())
+    }
+
+    pub fn get_study_guide_by_collection(
+        &self,
+        collection_id: &str,
+    ) -> AppResult<Option<StudyGuide>> {
+        let conn = self.lock_conn()?;
+        let json: Option<String> = conn
+            .query_row(
+                "SELECT payload_json FROM study_guides WHERE collection_id = ?1",
+                params![collection_id],
+                |row| row.get(0),
+            )
+            .optional()?;
+        match json {
+            Some(raw) => Ok(Some(serde_json::from_str(&raw)?)),
+            None => Ok(None),
+        }
+    }
+
+    pub fn save_study_guide(&self, guide: &StudyGuide) -> AppResult<()> {
+        let json = serde_json::to_string(guide)?;
+        let conn = self.lock_conn()?;
+        conn.execute(
+            "INSERT INTO study_guides (id, collection_id, updated_at, payload_json)
+             VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT(collection_id) DO UPDATE SET
+               id = excluded.id,
+               updated_at = excluded.updated_at,
+               payload_json = excluded.payload_json",
+            params![guide.id, guide.collection_id, guide.updated_at, json],
+        )?;
+        Ok(())
+    }
+
+    pub fn delete_study_guide(&self, id: &str) -> AppResult<()> {
+        let conn = self.lock_conn()?;
+        conn.execute("DELETE FROM study_guides WHERE id = ?1", params![id])?;
+        Ok(())
+    }
+
     pub fn get_dashboard_stats(&self) -> AppResult<DashboardStats> {
         let quizzes = self.list_quizzes()?;
         let completed_quizzes = quizzes
@@ -196,7 +342,7 @@ impl Database {
             .filter(|t| t.accuracy >= 75)
             .cloned()
             .collect();
-        strong_topics.sort_by(|a, b| b.accuracy.cmp(&a.accuracy));
+        strong_topics.sort_by_key(|a| std::cmp::Reverse(a.accuracy));
 
         let overall_accuracy = if total_answered > 0 {
             ((total_score / total_answered as f64) * 100.0).round() as i64
@@ -217,6 +363,21 @@ impl Database {
     pub fn export_all_data(&self) -> AppResult<LektioDataExport> {
         let collections = self.list_collections()?;
         let quizzes = self.list_quizzes()?;
+        let review_cards = self.list_review_cards()?;
+        let study_guides = {
+            let conn = self.lock_conn()?;
+            let mut stmt = conn.prepare(
+                "SELECT payload_json FROM study_guides ORDER BY updated_at DESC",
+            )?;
+            let rows = stmt.query_map([], |row| row.get::<_, String>(0))?;
+            let mut items = Vec::new();
+            for row in rows {
+                let json = row?;
+                let guide: StudyGuide = serde_json::from_str(&json)?;
+                items.push(guide);
+            }
+            items
+        };
 
         Ok(LektioDataExport {
             exported_at: Utc::now().to_rfc3339(),
@@ -231,6 +392,8 @@ impl Database {
                     session,
                 })
                 .collect(),
+            review_cards,
+            study_guides,
         })
     }
 
@@ -265,8 +428,28 @@ impl Database {
             rows.collect::<Result<HashSet<_>, _>>()?
         };
 
+        let mut seen_card_ids: HashSet<String> = {
+            let mut stmt = tx.prepare("SELECT id FROM review_cards")?;
+            let rows = stmt.query_map([], |row| row.get::<_, String>(0))?;
+            rows.collect::<Result<HashSet<_>, _>>()?
+        };
+
+        let mut seen_guide_col_ids: HashSet<String> = {
+            let mut stmt = tx.prepare("SELECT collection_id FROM study_guides")?;
+            let rows = stmt.query_map([], |row| row.get::<_, String>(0))?;
+            rows.collect::<Result<HashSet<_>, _>>()?
+        };
+
+        let mut seen_guide_ids: HashSet<String> = {
+            let mut stmt = tx.prepare("SELECT id FROM study_guides")?;
+            let rows = stmt.query_map([], |row| row.get::<_, String>(0))?;
+            rows.collect::<Result<HashSet<_>, _>>()?
+        };
+
         let mut collections_to_put = Vec::new();
         let mut quizzes_to_put = Vec::new();
+        let mut cards_to_put = Vec::new();
+        let mut guides_to_put = Vec::new();
         let mut remapped_col_ids: HashMap<String, String> = HashMap::new();
 
         let mut collections_added = 0usize;
@@ -347,6 +530,77 @@ impl Database {
             }
         }
 
+        for card in &payload.review_cards {
+            let exists = seen_card_ids.contains(&card.id);
+            match strategy {
+                ImportConflictStrategy::Skip => {
+                    if !exists {
+                        cards_to_put.push(card.clone());
+                        seen_card_ids.insert(card.id.clone());
+                    }
+                }
+                ImportConflictStrategy::Replace => {
+                    cards_to_put.push(card.clone());
+                    seen_card_ids.insert(card.id.clone());
+                }
+                ImportConflictStrategy::Copy => {
+                    let mapped_col_id = remapped_col_ids
+                        .get(&card.collection_id)
+                        .cloned()
+                        .unwrap_or_else(|| card.collection_id.clone());
+                    let next_card_id = if exists {
+                        Uuid::new_v4().to_string()
+                    } else {
+                        card.id.clone()
+                    };
+                    let mut copied = card.clone();
+                    copied.id = next_card_id.clone();
+                    copied.collection_id = mapped_col_id;
+                    cards_to_put.push(copied);
+                    seen_card_ids.insert(next_card_id);
+                }
+            }
+        }
+
+        for guide in &payload.study_guides {
+            match strategy {
+                ImportConflictStrategy::Skip => {
+                    if !seen_guide_col_ids.contains(&guide.collection_id)
+                        && !seen_guide_ids.contains(&guide.id)
+                    {
+                        guides_to_put.push(guide.clone());
+                        seen_guide_col_ids.insert(guide.collection_id.clone());
+                        seen_guide_ids.insert(guide.id.clone());
+                    }
+                }
+                ImportConflictStrategy::Replace => {
+                    guides_to_put.push(guide.clone());
+                    seen_guide_col_ids.insert(guide.collection_id.clone());
+                    seen_guide_ids.insert(guide.id.clone());
+                }
+                ImportConflictStrategy::Copy => {
+                    let mapped_col_id = remapped_col_ids
+                        .get(&guide.collection_id)
+                        .cloned()
+                        .unwrap_or_else(|| guide.collection_id.clone());
+                    let next_guide_id =
+                        if seen_guide_ids.contains(&guide.id)
+                            || seen_guide_col_ids.contains(&mapped_col_id)
+                        {
+                            Uuid::new_v4().to_string()
+                        } else {
+                            guide.id.clone()
+                        };
+                    let mut copied = guide.clone();
+                    copied.id = next_guide_id.clone();
+                    copied.collection_id = mapped_col_id.clone();
+                    guides_to_put.push(copied);
+                    seen_guide_col_ids.insert(mapped_col_id);
+                    seen_guide_ids.insert(next_guide_id);
+                }
+            }
+        }
+
         {
             let mut stmt = tx.prepare(
                 "INSERT INTO collections (id, updated_at, payload_json)
@@ -381,6 +635,48 @@ impl Database {
             }
         }
 
+        {
+            let mut stmt = tx.prepare(
+                "INSERT INTO review_cards (id, collection_id, due_at, updated_at, payload_json)
+                 VALUES (?1, ?2, ?3, ?4, ?5)
+                 ON CONFLICT(id) DO UPDATE SET
+                   collection_id = excluded.collection_id,
+                   due_at = excluded.due_at,
+                   updated_at = excluded.updated_at,
+                   payload_json = excluded.payload_json",
+            )?;
+            for card in &cards_to_put {
+                let json = serde_json::to_string(card)?;
+                stmt.execute(params![
+                    card.id,
+                    card.collection_id,
+                    card.due_at,
+                    card.updated_at,
+                    json
+                ])?;
+            }
+        }
+
+        {
+            let mut stmt = tx.prepare(
+                "INSERT INTO study_guides (id, collection_id, updated_at, payload_json)
+                 VALUES (?1, ?2, ?3, ?4)
+                 ON CONFLICT(collection_id) DO UPDATE SET
+                   id = excluded.id,
+                   updated_at = excluded.updated_at,
+                   payload_json = excluded.payload_json",
+            )?;
+            for guide in &guides_to_put {
+                let json = serde_json::to_string(guide)?;
+                stmt.execute(params![
+                    guide.id,
+                    guide.collection_id,
+                    guide.updated_at,
+                    json
+                ])?;
+            }
+        }
+
         tx.commit()?;
 
         Ok(ImportSummary {
@@ -397,6 +693,8 @@ impl Database {
         let mut conn = self.lock_conn()?;
         let tx = conn.transaction()?;
         tx.execute("DELETE FROM quizzes", [])?;
+        tx.execute("DELETE FROM review_cards", [])?;
+        tx.execute("DELETE FROM study_guides", [])?;
         tx.execute("DELETE FROM collections", [])?;
         tx.commit()?;
         Ok(())
@@ -452,6 +750,8 @@ mod tests {
             documents: vec![],
             topics: vec!["Glycolysis".to_string()],
             is_demo: Some(true),
+            exam_date: None,
+            target_grade: None,
         }
     }
 
@@ -517,6 +817,7 @@ mod tests {
                 ordering_items: vec![],
                 explanation: "ATP stores chemical energy.".to_string(),
                 misconception_note: String::new(),
+                hints: vec![],
                 source: SourceReference {
                     filename: "notes.md".to_string(),
                     page: Some(1),
@@ -530,6 +831,7 @@ mod tests {
             answers: HashMap::new(),
             results,
             elapsed_seconds: 30,
+            time_limit_seconds: None,
         }
     }
 
@@ -682,5 +984,208 @@ mod tests {
         assert_eq!(stats.overall_accuracy, 0);
         assert_eq!(stats.weak_topics.len(), 1);
         assert_eq!(stats.weak_topics[0].topic, "Membranes");
+    }
+
+    #[test]
+    fn mastery_crud_and_cascade_delete_work() {
+        use crate::models::mastery::{CardState, GlossaryItem, StudyGuideSection};
+
+        let db = Database::open_in_memory().expect("open db");
+        db.save_collection(&sample_collection("col-1", "2026-01-01T00:00:00Z"))
+            .expect("save col-1");
+        db.save_collection(&sample_collection("col-2", "2026-01-02T00:00:00Z"))
+            .expect("save col-2");
+
+        let card_due = ReviewCard {
+            id: "card-1".to_string(),
+            collection_id: "col-1".to_string(),
+            topic: "ATP".to_string(),
+            front: "What is ATP?".to_string(),
+            back: "Energy currency of the cell".to_string(),
+            source: None,
+            source_question_id: Some("q-1".to_string()),
+            stability: 1.0,
+            difficulty: 5.0,
+            reps: 1,
+            lapses: 0,
+            state: CardState::Learning,
+            due_at: "2026-01-01T12:00:00Z".to_string(),
+            last_reviewed_at: None,
+            created_at: "2026-01-01T00:00:00Z".to_string(),
+            updated_at: "2026-01-01T00:00:00Z".to_string(),
+        };
+        let card_future = ReviewCard {
+            id: "card-2".to_string(),
+            collection_id: "col-2".to_string(),
+            topic: "DNA".to_string(),
+            front: "What is DNA?".to_string(),
+            back: "Genetic blueprint".to_string(),
+            source: None,
+            source_question_id: None,
+            stability: 10.0,
+            difficulty: 3.0,
+            reps: 3,
+            lapses: 0,
+            state: CardState::Review,
+            due_at: "2026-12-31T00:00:00Z".to_string(),
+            last_reviewed_at: Some("2026-01-02T00:00:00Z".to_string()),
+            created_at: "2026-01-01T00:00:00Z".to_string(),
+            updated_at: "2026-01-02T00:00:00Z".to_string(),
+        };
+
+        db.save_review_cards_batch(&[card_due.clone(), card_future])
+            .expect("save batch");
+        assert_eq!(db.list_review_cards().expect("list all").len(), 2);
+        assert_eq!(
+            db.list_review_cards_by_collection("col-1")
+                .expect("by col")
+                .len(),
+            1
+        );
+        let due = db
+            .list_due_review_cards("2026-06-01T00:00:00Z")
+            .expect("due cards");
+        assert_eq!(due.len(), 1);
+        assert_eq!(due[0].id, "card-1");
+
+        let guide = StudyGuide {
+            id: "guide-1".to_string(),
+            collection_id: "col-1".to_string(),
+            title: "Bio Guide".to_string(),
+            language: "en".to_string(),
+            generated_by: GeneratedBy::Demo,
+            model: None,
+            executive_summary: "Summary".to_string(),
+            sections: vec![StudyGuideSection {
+                heading: "Energy".to_string(),
+                key_points: vec!["ATP carries energy".to_string()],
+                formulas_or_rules: vec![],
+                common_pitfalls: vec![],
+                source: None,
+            }],
+            quick_glossary: vec![GlossaryItem {
+                term: "ATP".to_string(),
+                definition: "Adenosine triphosphate".to_string(),
+            }],
+            created_at: "2026-01-01T00:00:00Z".to_string(),
+            updated_at: "2026-01-01T00:00:00Z".to_string(),
+        };
+        db.save_study_guide(&guide).expect("save guide");
+        assert!(db
+            .get_study_guide_by_collection("col-1")
+            .expect("get guide")
+            .is_some());
+
+        // Delete col-1 cascades to its review cards and study guide
+        db.delete_collection("col-1").expect("delete col-1");
+        assert_eq!(
+            db.list_review_cards_by_collection("col-1")
+                .expect("col-1 cards")
+                .len(),
+            0
+        );
+        assert!(db
+            .get_study_guide_by_collection("col-1")
+            .expect("col-1 guide")
+            .is_none());
+        assert_eq!(db.list_review_cards().expect("remaining").len(), 1);
+
+        // Individual delete and clear_all_data
+        db.delete_review_card("card-2").expect("delete card-2");
+        assert_eq!(db.list_review_cards().expect("empty").len(), 0);
+        db.save_review_card(&card_due).expect("re-save card");
+        db.save_study_guide(&guide).expect("re-save guide");
+        db.clear_all_data().expect("clear all");
+        assert_eq!(db.list_review_cards().expect("cleared cards").len(), 0);
+        assert!(db
+            .get_study_guide_by_collection("col-1")
+            .expect("cleared guide")
+            .is_none());
+    }
+
+    #[test]
+    fn backup_v1_backward_compat_and_mastery_copy_remapping() {
+        use crate::models::mastery::CardState;
+
+        let db = Database::open_in_memory().expect("open db");
+
+        // Legacy v1 backup JSON without reviewCards / studyGuides
+        let legacy_json = r#"{
+            "exportedAt": "2026-01-01T00:00:00Z",
+            "schemaVersion": 1,
+            "app": "Lektio",
+            "collections": [{
+                "id": "col-legacy",
+                "title": "Legacy",
+                "createdAt": "2026-01-01T00:00:00Z",
+                "updatedAt": "2026-01-01T00:00:00Z",
+                "documents": [],
+                "topics": []
+            }],
+            "quizzes": []
+        }"#;
+        let legacy: LektioDataExport = serde_json::from_str(legacy_json).expect("parse legacy v1");
+        assert!(legacy.review_cards.is_empty());
+        assert!(legacy.study_guides.is_empty());
+        db.import_data(&legacy, ImportConflictStrategy::Skip)
+            .expect("import legacy v1");
+        assert!(db.get_collection("col-legacy").expect("get").is_some());
+
+        // Add review card and study guide to col-legacy
+        db.save_review_card(&ReviewCard {
+            id: "c1".to_string(),
+            collection_id: "col-legacy".to_string(),
+            topic: "Topic".to_string(),
+            front: "Front".to_string(),
+            back: "Back".to_string(),
+            source: None,
+            source_question_id: None,
+            stability: 1.0,
+            difficulty: 5.0,
+            reps: 0,
+            lapses: 0,
+            state: CardState::New,
+            due_at: "2026-01-01T00:00:00Z".to_string(),
+            last_reviewed_at: None,
+            created_at: "2026-01-01T00:00:00Z".to_string(),
+            updated_at: "2026-01-01T00:00:00Z".to_string(),
+        })
+        .expect("save card");
+        db.save_study_guide(&StudyGuide {
+            id: "g1".to_string(),
+            collection_id: "col-legacy".to_string(),
+            title: "Guide".to_string(),
+            language: "en".to_string(),
+            generated_by: GeneratedBy::Gemini,
+            model: Some("gemini-test".to_string()),
+            executive_summary: "Exec".to_string(),
+            sections: vec![],
+            quick_glossary: vec![],
+            created_at: "2026-01-01T00:00:00Z".to_string(),
+            updated_at: "2026-01-01T00:00:00Z".to_string(),
+        })
+        .expect("save guide");
+
+        let exported = db.export_all_data().expect("export");
+        assert_eq!(exported.review_cards.len(), 1);
+        assert_eq!(exported.study_guides.len(), 1);
+
+        // Copy strategy remaps collection_id on cards and guides
+        db.import_data(&exported, ImportConflictStrategy::Copy)
+            .expect("copy import");
+        let cards = db.list_review_cards().expect("list cards");
+        assert_eq!(cards.len(), 2);
+        let copied_card = cards.iter().find(|c| c.id != "c1").expect("copied card");
+        assert_ne!(copied_card.collection_id, "col-legacy");
+        let copied_guide = db
+            .get_study_guide_by_collection(&copied_card.collection_id)
+            .expect("get copied guide")
+            .expect("copied guide exists");
+        assert_ne!(copied_guide.id, "g1");
+
+        // Replace strategy updates without duplicating
+        db.import_data(&exported, ImportConflictStrategy::Replace)
+            .expect("replace import");
+        assert_eq!(db.list_review_cards().expect("cards after replace").len(), 2);
     }
 }

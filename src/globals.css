@@ -412,3 +412,35 @@ progress.lektio-progress::-moz-progress-bar {
     transform: translateY(0);
   }
 }
+
+/* RichText & KaTeX light/dark styling */
+.lektio-richtext {
+  color: inherit;
+  line-height: 1.65;
+}
+
+.lektio-richtext .katex,
+.lektio-richtext-inline .katex {
+  color: inherit;
+  font-size: 1.02em;
+}
+
+.lektio-math-display .katex-display {
+  margin: 0.25rem 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: 0.125rem;
+}
+
+.lektio-blockquote p {
+  margin: 0;
+}
+
+.lektio-table th,
+.lektio-table td {
+  vertical-align: top;
+}
+
+.lektio-code-block pre {
+  margin: 0;
+}

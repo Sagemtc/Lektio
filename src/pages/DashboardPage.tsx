@@ -2,13 +2,17 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import {
   ArrowRight,
+  BookOpen,
+  CalendarClock,
   Check,
   CheckCircle2,
   ExternalLink,
   FileText,
+  Flame,
   FlaskConical,
   GraduationCap,
   KeyRound,
+  Layers,
   Lock,
   PenLine,
   Plus,
@@ -20,13 +24,22 @@ import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SourceModeBadge } from '@/components/StatusBadge';
 import {
+  createDemoReviewCards,
+  createDemoStudyGuide,
+} from '@/lib/demo/mastery-demo';
+import {
   createDemoCollection,
   createDemoQuizSession,
 } from '@/lib/demo/sample-data';
 import { interpolate } from '@/lib/i18n';
 import { createRetryMistakesSession, getMissedQuestions } from '@/lib/quiz/retry';
 import type { LearningCollection } from '@/lib/schemas/document';
+import type { ReviewCard } from '@/lib/schemas/mastery';
 import type { QuizSession } from '@/lib/schemas/quiz';
+import {
+  computeCollectionReadiness,
+  computeGlobalStudyMetrics,
+} from '@/lib/study/readiness';
 import type { DashboardStats } from '@/lib/storage/repository';
 import { storageRepo } from '@/lib/storage/tauri-sqlite';
 import { GITHUB_ISSUES_URL, openExternalUrl } from '@/lib/tauri/commands';
@@ -35,11 +48,12 @@ import { formatDuration } from '@/lib/utils';
 export default function DashboardPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const { aiConfig, openAiDialog } = useAiAccount();
 
   const [collections, setCollections] = useState<LearningCollection[]>([]);
   const [quizzes, setQuizzes] = useState<QuizSession[]>([]);
+  const [reviewCards, setReviewCards] = useState<ReviewCard[]>([]);
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [deleteTarget, setDeleteTarget] = useState<LearningCollection | null>(
@@ -48,14 +62,16 @@ export default function DashboardPage() {
 
   const loadData = useCallback(async () => {
     try {
-      const [cols, qzs, st] = await Promise.all([
+      const [cols, qzs, st, cards] = await Promise.all([
         storageRepo.listCollections(),
         storageRepo.listQuizzes(),
         storageRepo.getDashboardStats(),
+        storageRepo.listReviewCards(),
       ]);
       setCollections(cols);
       setQuizzes(qzs);
       setStats(st);
+      setReviewCards(cards);
     } catch {
       // Keep current state if reload fails transiently.
     } finally {
@@ -73,12 +89,14 @@ export default function DashboardPage() {
       storageRepo.listCollections(),
       storageRepo.listQuizzes(),
       storageRepo.getDashboardStats(),
+      storageRepo.listReviewCards(),
     ])
-      .then(([cols, qzs, st]) => {
+      .then(([cols, qzs, st, cards]) => {
         if (!active) return;
         setCollections(cols);
         setQuizzes(qzs);
         setStats(st);
+        setReviewCards(cards);
       })
       .catch(() => {
         // Keep current state if reload fails transiently.
@@ -94,8 +112,12 @@ export default function DashboardPage() {
   const handleLoadDemo = async () => {
     const demoCollection = createDemoCollection();
     const demoQuiz = createDemoQuizSession({ collection: demoCollection });
+    const demoGuide = createDemoStudyGuide(demoCollection, locale);
+    const demoCards = createDemoReviewCards(demoCollection);
     await storageRepo.saveCollection(demoCollection);
     await storageRepo.saveQuiz(demoQuiz);
+    await storageRepo.saveStudyGuide(demoGuide);
+    await storageRepo.saveReviewCardsBatch(demoCards);
     navigate(`/quiz/${demoQuiz.id}`);
   };
 
@@ -118,6 +140,15 @@ export default function DashboardPage() {
 
   const inProgressQuiz = quizzes.find((q) => q.status === 'in_progress');
   const recentQuizzes = quizzes.slice(0, 6);
+  const globalMetrics = computeGlobalStudyMetrics(
+    collections,
+    quizzes,
+    reviewCards
+  );
+  const hasCommandCenterData =
+    collections.length > 0 &&
+    ((stats && (stats.completedQuizzes > 0 || stats.inProgressQuizzes > 0)) ||
+      reviewCards.length > 0);
 
   return (
     <div className="flex min-h-full flex-col bg-canvas">
@@ -185,54 +216,122 @@ export default function DashboardPage() {
             </div>
           )}
 
-        {stats && (stats.completedQuizzes > 0 || stats.inProgressQuizzes > 0) && (
+        {hasCommandCenterData && (
           <section
             aria-label={t.dashboard.statsAria}
-            className="mt-5 grid grid-cols-1 divide-y divide-border-subtle rounded-[8px] border border-border-subtle bg-surface sm:grid-cols-3 sm:divide-x sm:divide-y-0"
+            className="mt-5 grid grid-cols-1 divide-y divide-border-subtle rounded-[8px] border border-border-subtle bg-surface sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-y-0"
           >
+            {/* Study Streak */}
             <div className="p-4 sm:p-5">
-              <p className="text-xs font-medium uppercase tracking-wider text-ink-muted">
-                {t.dashboard.completedQuizzes}
+              <p className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-ink-muted">
+                <Flame
+                  className="h-3.5 w-3.5 text-partial"
+                  aria-hidden="true"
+                />
+                <span>{t.v2Review.streakLabel}</span>
               </p>
               <p className="mt-1 font-mono text-2xl font-medium text-ink">
-                {stats.completedQuizzes}
+                {globalMetrics.streakDays > 0
+                  ? interpolate(t.v2Review.streakDays, {
+                      count: globalMetrics.streakDays,
+                    })
+                  : t.v2Review.streakDaysZero}
               </p>
               <p className="mt-0.5 text-xs text-ink-secondary">
-                {stats.totalQuestionsAnswered} {t.dashboard.questionsAnswered}
+                {t.v2Review.streakHint}
               </p>
             </div>
 
+            {/* Due Reviews */}
             <div className="p-4 sm:p-5">
-              <p className="text-xs font-medium uppercase tracking-wider text-ink-muted">
-                {t.dashboard.overallAccuracy}
+              <p className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-ink-muted">
+                <Layers
+                  className="h-3.5 w-3.5 text-accent-text"
+                  aria-hidden="true"
+                />
+                <span>{t.v2Review.dueReviewsLabel}</span>
               </p>
-              <p className="mt-1 font-mono text-2xl font-medium text-ink">
-                {stats.completedQuizzes > 0 ? `${stats.overallAccuracy}%` : '—'}
-              </p>
+              <div className="mt-1 flex items-baseline justify-between gap-2">
+                <p className="font-mono text-2xl font-medium text-ink">
+                  {globalMetrics.totalDueCards}
+                </p>
+                {globalMetrics.totalDueCards > 0 && (
+                  <Link
+                    to="/review"
+                    className="inline-flex items-center gap-1 rounded-[5px] border border-accent-border bg-accent-soft px-2 py-0.5 text-xs font-medium text-accent-text transition-colors hover:bg-accent-soft-hover"
+                  >
+                    <span>{t.v2Review.reviewNow}</span>
+                    <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                  </Link>
+                )}
+              </div>
               <p className="mt-0.5 text-xs text-ink-secondary">
-                {t.dashboard.acrossCompleted}
+                {globalMetrics.totalDueCards > 0
+                  ? interpolate(t.v2Review.cardsCount, {
+                      count: reviewCards.length,
+                    })
+                  : t.v2Review.caughtUpShort}
               </p>
             </div>
 
+            {/* Overall Readiness & Accuracy */}
             <div className="p-4 sm:p-5">
               <p className="text-xs font-medium uppercase tracking-wider text-ink-muted">
-                {t.dashboard.needsPractice}
+                {t.v2Review.readinessLabel}
               </p>
-              {stats.weakTopics.length > 0 ? (
-                <div className="mt-1.5 flex flex-wrap gap-1.5">
-                  {stats.weakTopics.slice(0, 3).map((tItem) => (
-                    <span
-                      key={tItem.topic}
-                      className="rounded-[4px] border border-incorrect-border bg-incorrect-bg px-2 py-0.5 text-xs font-medium text-incorrect"
-                    >
-                      {tItem.topic} ({tItem.accuracy}%)
-                    </span>
-                  ))}
+              <p className="mt-1 font-mono text-2xl font-medium text-ink">
+                {stats && stats.completedQuizzes > 0
+                  ? `${globalMetrics.overallReadiness}%`
+                  : reviewCards.length > 0
+                    ? `${globalMetrics.overallReadiness}%`
+                    : '—'}
+              </p>
+              <p className="mt-0.5 text-xs text-ink-secondary">
+                {stats && stats.completedQuizzes > 0
+                  ? interpolate(t.v2Review.avgAccuracyLabel, {
+                      accuracy: globalMetrics.averageAccuracy,
+                    })
+                  : t.dashboard.acrossCompleted}
+              </p>
+            </div>
+
+            {/* Priority Weak Topics / Confident Mistakes */}
+            <div className="p-4 sm:p-5">
+              <p className="text-xs font-medium uppercase tracking-wider text-ink-muted">
+                {t.v2Review.priorityGapsLabel}
+              </p>
+              {(stats?.weakTopics.length ?? 0) > 0 ||
+              globalMetrics.totalConfidentMistakes > 0 ? (
+                <div className="mt-1.5 space-y-1.5">
+                  <div className="flex flex-wrap gap-1.5">
+                    {(stats?.weakTopics.length ?? 0) > 0 && (
+                      <span className="rounded-[4px] border border-incorrect-border bg-incorrect-bg px-2 py-0.5 text-xs font-medium text-incorrect">
+                        {interpolate(t.v2Review.weakTopicsCount, {
+                          count: stats?.weakTopics.length ?? 0,
+                        })}
+                      </span>
+                    )}
+                    {globalMetrics.totalConfidentMistakes > 0 && (
+                      <span className="rounded-[4px] border border-partial-border bg-partial-bg px-2 py-0.5 text-xs font-medium text-partial">
+                        {interpolate(t.v2Review.confidentMistakesCount, {
+                          count: globalMetrics.totalConfidentMistakes,
+                        })}
+                      </span>
+                    )}
+                  </div>
+                  {(stats?.weakTopics.length ?? 0) > 0 && (
+                    <p className="truncate text-xs text-ink-secondary">
+                      {stats?.weakTopics
+                        .slice(0, 2)
+                        .map((item) => item.topic)
+                        .join(', ')}
+                    </p>
+                  )}
                 </div>
               ) : (
                 <p className="mt-1.5 text-sm text-ink-secondary">
-                  {stats.completedQuizzes > 0
-                    ? t.dashboard.noWeakTopics
+                  {stats && stats.completedQuizzes > 0
+                    ? t.v2Review.noGapsHint
                     : t.dashboard.completeQuizHint}
                 </p>
               )}
@@ -482,6 +581,27 @@ export default function DashboardPage() {
                     (s, d) => s + d.wordCount,
                     0
                   );
+                  const readiness = computeCollectionReadiness(
+                    col,
+                    quizzes,
+                    reviewCards
+                  );
+                  const predictedGrade =
+                    locale === 'de'
+                      ? readiness.predictedGradeDe
+                      : readiness.predictedGradeEn;
+                  const examLabel =
+                    readiness.daysUntilExam === null
+                      ? null
+                      : readiness.daysUntilExam < 0
+                        ? t.v2Review.examPassed
+                        : readiness.daysUntilExam === 0
+                          ? t.v2Review.examToday
+                          : readiness.daysUntilExam === 1
+                            ? t.v2Review.examTomorrow
+                            : interpolate(t.v2Review.examInDays, {
+                                days: readiness.daysUntilExam,
+                              });
 
                   return (
                     <article
@@ -491,9 +611,48 @@ export default function DashboardPage() {
                       <div className="min-w-0 space-y-1.5">
                         <div className="flex flex-wrap items-center gap-2">
                           <h3 className="text-base font-semibold text-ink">
-                            {col.title}
+                            <Link
+                              to={`/collection/${encodeURIComponent(col.id)}`}
+                              className="transition-colors hover:text-accent-text hover:underline"
+                            >
+                              {col.title}
+                            </Link>
                           </h3>
                           {col.isDemo && <SourceModeBadge generatedBy="demo" />}
+                          {(readiness.readinessScore > 0 ||
+                            colQuizzes.some((q) => q.status === 'completed')) && (
+                            <span className="inline-flex items-center gap-1 rounded-[4px] border border-correct-border bg-correct-bg px-2 py-0.5 font-mono text-[11px] font-medium text-correct">
+                              <span>{readiness.readinessScore}%</span>
+                              <span aria-hidden="true">·</span>
+                              <span>
+                                {interpolate(t.v2Review.predictedGrade, {
+                                  grade: predictedGrade,
+                                })}
+                              </span>
+                            </span>
+                          )}
+                          {readiness.dueCardsCount > 0 && (
+                            <Link
+                              to={`/review?collectionId=${encodeURIComponent(col.id)}`}
+                              className="inline-flex items-center gap-1 rounded-[4px] border border-accent-border bg-accent-soft px-2 py-0.5 font-mono text-[11px] font-medium text-accent-text hover:bg-accent-soft-hover"
+                            >
+                              <Layers className="h-3 w-3" aria-hidden="true" />
+                              <span>
+                                {interpolate(t.v2Review.dueCardsPill, {
+                                  count: readiness.dueCardsCount,
+                                })}
+                              </span>
+                            </Link>
+                          )}
+                          {examLabel && (
+                            <span className="inline-flex items-center gap-1 rounded-[4px] border border-partial-border bg-partial-bg px-2 py-0.5 font-mono text-[11px] font-medium text-partial">
+                              <CalendarClock
+                                className="h-3 w-3"
+                                aria-hidden="true"
+                              />
+                              <span>{examLabel}</span>
+                            </span>
+                          )}
                         </div>
 
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-xs text-ink-muted">
@@ -557,6 +716,13 @@ export default function DashboardPage() {
                       </div>
 
                       <div className="flex shrink-0 flex-wrap items-center gap-2">
+                        <Link
+                          to={`/collection/${encodeURIComponent(col.id)}`}
+                          className="inline-flex min-h-10 items-center gap-1.5 rounded-[6px] border border-border-strong bg-surface px-3 py-1.5 text-sm font-medium text-ink transition-colors hover:bg-subtle"
+                        >
+                          <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>{t.v2Review.studyHub}</span>
+                        </Link>
                         {latestQuiz && (
                           <Link
                             to={

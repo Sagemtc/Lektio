@@ -76,12 +76,10 @@ pub fn assert_magic_bytes(bytes: &[u8], ext: &str, filename: &str) -> AppResult<
                 )));
             }
         }
-        "webp" => {
-            if bytes.len() < 12 || &bytes[0..4] != b"RIFF" || &bytes[8..12] != b"WEBP" {
-                return Err(AppError::DocumentParse(format!(
-                    "\"{filename}\" is not a valid WebP image."
-                )));
-            }
+        "webp" if bytes.len() < 12 || &bytes[0..4] != b"RIFF" || &bytes[8..12] != b"WEBP" => {
+            return Err(AppError::DocumentParse(format!(
+                "\"{filename}\" is not a valid WebP image."
+            )));
         }
         _ => {}
     }

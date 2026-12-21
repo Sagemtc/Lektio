@@ -53,7 +53,7 @@ pub async fn generate_quiz(
             &request.selected_document_ids,
             &request.focus_topics,
             request.custom_focus.as_deref(),
-            28_000,
+            36_000,
         )
     } else {
         String::new()

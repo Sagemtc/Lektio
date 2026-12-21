@@ -1,3 +1,7 @@
+import { v2Hub } from './v2-hub';
+import { v2Quiz } from './v2-quiz';
+import { v2Review } from './v2-review';
+
 export const en = {
   common: {
     skipToContent: 'Skip to main content',
@@ -477,6 +481,9 @@ export const en = {
     step4Body:
       'Switch between Light/Dark mode, pick your accent colour, change language, check for updates, or export JSON backups.',
   },
+  v2Quiz: v2Quiz.en,
+  v2Hub: v2Hub.en,
+  v2Review: v2Review.en,
 } as const;
 
 type DeepWiden<T> = T extends string

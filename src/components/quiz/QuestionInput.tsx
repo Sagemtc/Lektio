@@ -1,15 +1,21 @@
 'use client';
 
-import { ArrowDown, ArrowUp, Check } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, X } from 'lucide-react';
 import { useI18n } from '@/components/AppProviders';
+import { RichText } from '@/components/RichText';
 import { interpolate } from '@/lib/i18n';
-import type { QuizQuestion, UserAnswer } from '@/lib/schemas/quiz';
+import type {
+  GradingResult,
+  QuizQuestion,
+  UserAnswer,
+} from '@/lib/schemas/quiz';
 import { cn, deterministicShuffle } from '@/lib/utils';
 
 interface QuestionInputProps {
   question: QuizQuestion;
   answer: UserAnswer;
   disabled: boolean;
+  revealResult?: GradingResult;
   onChange: (next: UserAnswer) => void;
   onSubmitShortcut?: () => void;
 }
@@ -20,6 +26,7 @@ export function QuestionInput({
   question,
   answer,
   disabled,
+  revealResult,
   onChange,
   onSubmitShortcut,
 }: QuestionInputProps) {
@@ -27,6 +34,7 @@ export function QuestionInput({
 
   if (question.type === 'single_choice') {
     const selected = answer.selectedOptions?.[0] ?? '';
+    const correctVal = (question.correctAnswer[0] ?? '').trim().toLowerCase();
     return (
       <fieldset disabled={disabled} className="space-y-2.5">
         <legend className="visually-hidden">
@@ -37,15 +45,24 @@ export function QuestionInput({
         {question.options.map((opt, idx) => {
           const id = `${question.id}-opt-${idx}`;
           const isChecked = selected === opt;
+          const isCorrectOption =
+            Boolean(revealResult) &&
+            opt.trim().toLowerCase() === correctVal;
+          const isWrongSelected =
+            Boolean(revealResult) && isChecked && !isCorrectOption;
           return (
             <label
               key={id}
               htmlFor={id}
               className={cn(
                 'flex min-h-12 cursor-pointer items-start gap-3.5 rounded-[7px] border px-4 py-3 text-[0.95rem] leading-snug transition-colors focus-within:ring-2 focus-within:ring-accent-text focus-within:ring-offset-1',
-                isChecked
-                  ? 'border-accent-solid bg-accent-soft text-ink ring-1 ring-accent-border'
-                  : 'border-border-subtle bg-surface text-ink hover:border-border-strong hover:bg-canvas',
+                isCorrectOption
+                  ? 'border-correct-border bg-correct-bg text-ink ring-1 ring-correct-border'
+                  : isWrongSelected
+                    ? 'border-incorrect-border bg-incorrect-bg text-ink ring-1 ring-incorrect-border'
+                    : isChecked
+                      ? 'border-accent-solid bg-accent-soft text-ink ring-1 ring-accent-border'
+                      : 'border-border-subtle bg-surface text-ink hover:border-border-strong hover:bg-canvas',
                 disabled && 'cursor-default opacity-90'
               )}
             >
@@ -62,22 +79,42 @@ export function QuestionInput({
                 aria-hidden="true"
                 className={cn(
                   'mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-[4px] border font-mono text-xs font-medium',
-                  isChecked
-                    ? 'border-accent-solid bg-accent-solid text-white'
-                    : 'border-border-strong bg-canvas text-ink-secondary'
+                  isCorrectOption
+                    ? 'border-correct bg-correct text-white'
+                    : isWrongSelected
+                      ? 'border-incorrect bg-incorrect text-white'
+                      : isChecked
+                        ? 'border-accent-solid bg-accent-solid text-white'
+                        : 'border-border-strong bg-canvas text-ink-secondary'
                 )}
               >
                 {LETTERS[idx] ?? idx + 1}
               </span>
-              <span className="min-w-0 flex-1 pt-0.5">{opt}</span>
-              {isChecked && (
+              <span className="min-w-0 flex-1 pt-0.5">
+                <RichText text={opt} inline />
+              </span>
+              {isCorrectOption ? (
+                <span
+                  aria-hidden="true"
+                  className="ml-auto mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-correct text-white"
+                >
+                  <Check className="h-3.5 w-3.5 stroke-[2.5]" />
+                </span>
+              ) : isWrongSelected ? (
+                <span
+                  aria-hidden="true"
+                  className="ml-auto mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-incorrect text-white"
+                >
+                  <X className="h-3.5 w-3.5 stroke-[2.5]" />
+                </span>
+              ) : isChecked ? (
                 <span
                   aria-hidden="true"
                   className="ml-auto mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent-solid text-white"
                 >
                   <Check className="h-3.5 w-3.5 stroke-[2.5]" />
                 </span>
-              )}
+              ) : null}
             </label>
           );
         })}
@@ -134,7 +171,9 @@ export function QuestionInput({
               >
                 {isChecked && <Check className="h-3.5 w-3.5 stroke-[2.5]" />}
               </span>
-              <span className="min-w-0 flex-1">{opt}</span>
+              <span className="min-w-0 flex-1">
+                <RichText text={opt} inline />
+              </span>
             </label>
           );
         })}
@@ -178,7 +217,9 @@ export function QuestionInput({
               {isChecked && (
                 <Check className="h-4 w-4 shrink-0 stroke-[2.5]" aria-hidden="true" />
               )}
-              <span>{opt}</span>
+              <span>
+                <RichText text={opt} inline />
+              </span>
             </label>
           );
         })}
@@ -323,7 +364,7 @@ export function QuestionInput({
                   htmlFor={selectId}
                   className="text-sm font-medium text-ink"
                 >
-                  {pair.left}
+                  <RichText text={pair.left} inline />
                 </label>
                 <select
                   id={selectId}
@@ -378,7 +419,9 @@ export function QuestionInput({
                 <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-[4px] bg-subtle font-mono text-xs font-medium text-ink-secondary">
                   {idx + 1}
                 </span>
-                <span className="text-sm leading-snug text-ink">{item}</span>
+                <span className="text-sm leading-snug text-ink">
+                  <RichText text={item} inline />
+                </span>
               </div>
               {!disabled && (
                 <div className="flex shrink-0 items-center gap-1">

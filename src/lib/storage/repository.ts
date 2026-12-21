@@ -1,4 +1,5 @@
 import type { LearningCollection } from '@/lib/schemas/document';
+import type { ReviewCard, StudyGuide } from '@/lib/schemas/mastery';
 import type { QuizSession } from '@/lib/schemas/quiz';
 import type { ImportConflictStrategy, ValidatedBackup } from './backup';
 
@@ -25,6 +26,8 @@ export interface LektioDataExport {
   aiTransparencyNotice: string;
   collections: LearningCollection[];
   quizzes: Array<QuizSession & { aiGenerated: boolean }>;
+  reviewCards?: ReviewCard[];
+  studyGuides?: StudyGuide[];
 }
 
 export interface ImportSummary {
@@ -47,6 +50,17 @@ export interface StorageRepository {
   getQuiz(id: string): Promise<QuizSession | undefined>;
   saveQuiz(quiz: QuizSession): Promise<void>;
   deleteQuiz(id: string): Promise<void>;
+
+  listReviewCards(): Promise<ReviewCard[]>;
+  listReviewCardsByCollection(collectionId: string): Promise<ReviewCard[]>;
+  listDueReviewCards(nowIso?: string): Promise<ReviewCard[]>;
+  saveReviewCard(card: ReviewCard): Promise<void>;
+  saveReviewCardsBatch(cards: ReviewCard[]): Promise<void>;
+  deleteReviewCard(id: string): Promise<void>;
+
+  getStudyGuideByCollection(collectionId: string): Promise<StudyGuide | undefined>;
+  saveStudyGuide(guide: StudyGuide): Promise<void>;
+  deleteStudyGuide(id: string): Promise<void>;
 
   getDashboardStats(): Promise<DashboardStats>;
   exportAllData(): Promise<LektioDataExport>;

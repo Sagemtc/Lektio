@@ -1,5 +1,24 @@
 use serde_json::{json, Value};
 
+fn source_reference_schema(nullable: bool) -> Value {
+    let type_val = if nullable {
+        json!(["object", "null"])
+    } else {
+        json!("object")
+    };
+    json!({
+        "type": type_val,
+        "additionalProperties": false,
+        "required": ["filename", "page", "section", "excerpt"],
+        "properties": {
+            "filename": { "type": "string" },
+            "page": { "type": ["integer", "null"] },
+            "section": { "type": ["string", "null"] },
+            "excerpt": { "type": ["string", "null"] }
+        }
+    })
+}
+
 pub fn quiz_response_json_schema() -> Value {
     json!({
         "type": "object",
@@ -28,6 +47,7 @@ pub fn quiz_response_json_schema() -> Value {
                         "orderingItems",
                         "explanation",
                         "misconceptionNote",
+                        "hints",
                         "source"
                     ],
                     "properties": {
@@ -97,17 +117,11 @@ pub fn quiz_response_json_schema() -> Value {
                         },
                         "explanation": { "type": "string" },
                         "misconceptionNote": { "type": "string" },
-                        "source": {
-                            "type": "object",
-                            "additionalProperties": false,
-                            "required": ["filename", "page", "section", "excerpt"],
-                            "properties": {
-                                "filename": { "type": "string" },
-                                "page": { "type": ["integer", "null"] },
-                                "section": { "type": ["string", "null"] },
-                                "excerpt": { "type": ["string", "null"] }
-                            }
-                        }
+                        "hints": {
+                            "type": "array",
+                            "items": { "type": "string" }
+                        },
+                        "source": source_reference_schema(false)
                     }
                 }
             }
@@ -145,6 +159,101 @@ pub fn short_answer_grading_json_schema() -> Value {
                     }
                 }
             }
+        }
+    })
+}
+
+pub fn study_guide_json_schema() -> Value {
+    json!({
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["language", "executiveSummary", "sections", "quickGlossary"],
+        "properties": {
+            "language": { "type": "string" },
+            "executiveSummary": { "type": "string" },
+            "sections": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["heading", "keyPoints", "formulasOrRules", "commonPitfalls", "source"],
+                    "properties": {
+                        "heading": { "type": "string" },
+                        "keyPoints": {
+                            "type": "array",
+                            "items": { "type": "string" }
+                        },
+                        "formulasOrRules": {
+                            "type": "array",
+                            "items": { "type": "string" }
+                        },
+                        "commonPitfalls": {
+                            "type": "array",
+                            "items": { "type": "string" }
+                        },
+                        "source": source_reference_schema(true)
+                    }
+                }
+            },
+            "quickGlossary": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["term", "definition"],
+                    "properties": {
+                        "term": { "type": "string" },
+                        "definition": { "type": "string" }
+                    }
+                }
+            }
+        }
+    })
+}
+
+pub fn socratic_tutor_json_schema() -> Value {
+    json!({
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["reply", "followUpPrompts"],
+        "properties": {
+            "reply": { "type": "string" },
+            "followUpPrompts": {
+                "type": "array",
+                "items": { "type": "string" }
+            }
+        }
+    })
+}
+
+pub fn feynman_check_json_schema() -> Value {
+    json!({
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+            "clarityScore",
+            "verdict",
+            "strengths",
+            "missingOrInaccurate",
+            "nextStepTip",
+            "refinedExplanation"
+        ],
+        "properties": {
+            "clarityScore": { "type": "integer", "minimum": 0, "maximum": 100 },
+            "verdict": {
+                "type": "string",
+                "enum": ["mastered", "almost", "needs_work"]
+            },
+            "strengths": {
+                "type": "array",
+                "items": { "type": "string" }
+            },
+            "missingOrInaccurate": {
+                "type": "array",
+                "items": { "type": "string" }
+            },
+            "nextStepTip": { "type": "string" },
+            "refinedExplanation": { "type": "string" }
         }
     })
 }

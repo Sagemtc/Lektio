@@ -25,6 +25,12 @@ export type QuizDifficultyConfig = z.infer<typeof QuizDifficultyConfigSchema>;
 export const QuizModeSchema = z.enum(['practice', 'exam']);
 export type QuizMode = z.infer<typeof QuizModeSchema>;
 
+export const ConfidenceLevelSchema = z.enum(['guess', 'unsure', 'certain']);
+export type ConfidenceLevel = z.infer<typeof ConfidenceLevelSchema>;
+
+export const ErrorTagSchema = z.enum(['conceptual', 'memory', 'careless']);
+export type ErrorTag = z.infer<typeof ErrorTagSchema>;
+
 export const CognitiveLevelSchema = z.enum([
   'factual',
   'conceptual',
@@ -72,6 +78,7 @@ export const GeminiQuestionSchema = z.object({
   orderingItems: z.array(z.string()),
   explanation: z.string(),
   misconceptionNote: z.string(),
+  hints: z.array(z.string()).default([]),
   source: SourceReferenceSchema,
 });
 export type GeminiQuestion = z.infer<typeof GeminiQuestionSchema>;
@@ -85,6 +92,7 @@ export type GeminiQuizResponse = z.infer<typeof GeminiQuizResponseSchema>;
 
 export const QuizQuestionSchema = GeminiQuestionSchema.extend({
   id: z.string(),
+  hints: z.array(z.string()).optional(),
   shuffledMatchingRight: z.array(z.string()).optional(),
   shuffledOrderingItems: z.array(z.string()).optional(),
 });
@@ -96,6 +104,10 @@ export const UserAnswerSchema = z.object({
   blankAnswers: z.array(z.string()).optional(),
   matchedPairs: z.record(z.string(), z.string()).optional(),
   orderedItems: z.array(z.string()).optional(),
+  confidence: ConfidenceLevelSchema.optional(),
+  hintsUsed: z.number().int().nonnegative().optional(),
+  errorTag: ErrorTagSchema.optional(),
+  flagged: z.boolean().optional(),
 });
 export type UserAnswer = z.infer<typeof UserAnswerSchema>;
 
@@ -140,5 +152,6 @@ export const QuizSessionSchema = z.object({
   answers: z.record(z.string(), UserAnswerSchema),
   results: z.record(z.string(), GradingResultSchema),
   elapsedSeconds: z.number().int().nonnegative(),
+  timeLimitSeconds: z.number().int().nonnegative().optional(),
 });
 export type QuizSession = z.infer<typeof QuizSessionSchema>;

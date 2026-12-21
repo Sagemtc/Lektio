@@ -174,9 +174,13 @@ const DEMO_QUESTION_BANK: GeminiQuestion[] = [
     matchingPairs: [],
     orderingItems: [],
     explanation:
-      'Glycolysis consumes 2 ATP during the energy-investment phase and produces 4 ATP and 2 NADH in the payoff phase, resulting in a net gain of 2 ATP and 2 NADH.',
+      'Glycolysis consumes 2 ATP during the energy-investment phase and produces 4 ATP and 2 NADH in the payoff phase, resulting in a net gain of 2 ATP and 2 NADH. Overall aerobic respiration follows $\\text{C}_6\\text{H}_{12}\\text{O}_6 + 6\\text{O}_2 \\to 6\\text{CO}_2 + 6\\text{H}_2\\text{O} + \\text{ATP}$.',
     misconceptionNote:
       '4 ATP is the gross yield, not the net yield after subtracting the 2 ATP invested initially.',
+    hints: [
+      'Separate the energy-investment phase from the energy-payoff phase.',
+      'Subtract the 2 ATP consumed upfront from the 4 ATP generated.',
+    ],
     source: {
       filename: 'cellular-respiration-lecture.md',
       page: 2,
@@ -203,6 +207,10 @@ const DEMO_QUESTION_BANK: GeminiQuestion[] = [
       'High intracellular ATP and citrate signal that energy and biosynthetic intermediates are plentiful, so both allosterically inhibit PFK-1. AMP and fructose-2,6-bisphosphate activate it.',
     misconceptionNote:
       'AMP accumulates when ATP is depleted, so AMP acts as an activator rather than an inhibitor.',
+    hints: [
+      'Think about which molecules signal that the cell already has plenty of energy.',
+      'ATP hydrolysis follows $\\text{ATP} \\to \\text{ADP} + \\text{P}_i$, so rising AMP means energy is LOW.',
+    ],
     source: {
       filename: 'glycolysis-lab-notes.txt',
       page: 1,
@@ -229,6 +237,10 @@ const DEMO_QUESTION_BANK: GeminiQuestion[] = [
       'Glycolysis occurs in the cytosol and does not require oxygen, which is why it functions in both aerobic and anaerobic conditions.',
     misconceptionNote:
       'Oxygen is required later as the terminal electron acceptor in oxidative phosphorylation, not during glycolysis itself.',
+    hints: [
+      'Can cells still make small amounts of ATP during oxygen-poor anaerobic conditions?',
+      'Which organelle actually uses molecular oxygen as the final electron acceptor?',
+    ],
     source: {
       filename: 'cellular-respiration-lecture.md',
       page: 2,
@@ -271,6 +283,10 @@ const DEMO_QUESTION_BANK: GeminiQuestion[] = [
       'Without oxygen, the electron transport chain stops and NADH cannot be re-oxidized at Complex I. Fermentation transfers electrons from NADH to pyruvate or acetaldehyde, regenerating the NAD+ pool needed for glycolysis.',
     misconceptionNote:
       'Fermentation itself does not generate additional ATP; its critical role is regenerating NAD+.',
+    hints: [
+      'What electron carrier does glycolysis run out of if the ETC stalls?',
+      'Think about what happens to NADH when Complex I cannot accept electrons.',
+    ],
     source: {
       filename: 'glycolysis-lab-notes.txt',
       page: 2,
@@ -297,6 +313,10 @@ const DEMO_QUESTION_BANK: GeminiQuestion[] = [
       'Oxygen (O2) accepts electrons at Complex IV of the electron transport chain and combines with protons to form H2O.',
     misconceptionNote:
       'CO2 is released during pyruvate oxidation and the citric acid cycle, whereas O2 is consumed at Complex IV.',
+    hints: [
+      'Which gas do aerobic organisms breathe in specifically for cellular respiration?',
+      'What combines with electrons and $H^+$ ions at Complex IV to yield $\\text{H}_2\\text{O}$?',
+    ],
     source: {
       filename: 'cellular-respiration-lecture.md',
       page: 4,
@@ -328,6 +348,10 @@ const DEMO_QUESTION_BANK: GeminiQuestion[] = [
       'Glycolysis takes place in the cytosol, the citric acid cycle in the mitochondrial matrix, ATP synthase drives chemiosmosis across the inner membrane, and PFK-1 regulates the committed step of glycolysis.',
     misconceptionNote:
       'Remember that glycolysis is cytosolic, whereas both pyruvate oxidation and the citric acid cycle occur inside the mitochondrial matrix.',
+    hints: [
+      'Start with the one stage that happens outside the mitochondria.',
+      'Pair the two enzymes (ATP synthase and PFK-1) with the action words in the right column.',
+    ],
     source: {
       filename: 'cellular-respiration-lecture.md',
       page: 3,
@@ -359,6 +383,10 @@ const DEMO_QUESTION_BANK: GeminiQuestion[] = [
       'Aerobic respiration proceeds sequentially from cytosolic glycolysis to mitochondrial pyruvate oxidation, the citric acid cycle, and finally oxidative phosphorylation.',
     misconceptionNote:
       'Pyruvate must be converted to acetyl-CoA before entering the citric acid cycle.',
+    hints: [
+      'Follow the carbon molecule: it begins as glucose in the cytosol.',
+      'Pyruvate must become acetyl-CoA before the citric acid cycle can generate NADH/FADH2 for the ETC.',
+    ],
     source: {
       filename: 'cellular-respiration-lecture.md',
       page: 4,
@@ -390,9 +418,13 @@ const DEMO_MATH_TOPIC_BANK: GeminiQuestion[] = [
     matchingPairs: [],
     orderingItems: [],
     explanation:
-      'Factoring x² - 5x + 6 = 0 gives (x - 2)(x - 3) = 0, because (-2) + (-3) = -5 and (-2)(-3) = 6. Setting each factor to zero yields x = 2 and x = 3.',
+      'Factoring $x^2 - 5x + 6 = 0$ gives $(x - 2)(x - 3) = 0$, because $(-2) + (-3) = -5$ and $(-2)(-3) = 6$. Setting each factor to zero yields $x = 2$ and $x = 3$.',
     misconceptionNote:
       'Watch the signs when factoring: (x - 2)(x - 3) = 0 has positive roots x = 2 and x = 3, not -2 and -3.',
+    hints: [
+      'Find two numbers whose product is +6 and whose sum is -5.',
+      'Once factored as $(x - r)(x - s) = 0$, remember to flip the sign when solving for $x$.',
+    ],
     source: {
       filename: 'Mathematics — Topic Practice (Demo)',
       page: null,
@@ -415,9 +447,13 @@ const DEMO_MATH_TOPIC_BANK: GeminiQuestion[] = [
     matchingPairs: [],
     orderingItems: [],
     explanation:
-      'With a = 2, b = -4, and c = 2, Δ = (-4)² - 4(2)(2) = 16 - 16 = 0. A discriminant of 0 means the equation has exactly one repeated real root (x = 1).',
+      'With $a = 2$, $b = -4$, and $c = 2$, $\\Delta = (-4)^2 - 4(2)(2) = 16 - 16 = 0$. A discriminant of 0 means the equation has exactly one repeated real root ($x = 1$).',
     misconceptionNote:
       'Squaring b = -4 produces +16, not -16.',
+    hints: [
+      'Identify the coefficients: $a = 2$, $b = -4$, $c = 2$.',
+      'Watch the sign of $(-4)^2$: squaring a negative gives a positive number.',
+    ],
     source: {
       filename: 'Mathematics — Topic Practice (Demo)',
       page: null,
@@ -452,6 +488,10 @@ const DEMO_MATH_TOPIC_BANK: GeminiQuestion[] = [
       'Because a > 0, the parabola opens upward with a global minimum at vertex (h, k). When the minimum value k is strictly positive, f(x) ≥ k > 0 for all real x, so it never crosses the x-axis.',
     misconceptionNote:
       'An upward-opening parabola (a > 0) has a minimum at its vertex, not a maximum.',
+    hints: [
+      'When $a > 0$, does the parabola open like a smile (U) or a frown (∩)?',
+      'If the lowest point $k$ is already above the x-axis, can the graph cross $y = 0$?',
+    ],
     source: {
       filename: 'Mathematics — Topic Practice (Demo)',
       page: null,
@@ -474,9 +514,13 @@ const DEMO_MATH_TOPIC_BANK: GeminiQuestion[] = [
     matchingPairs: [],
     orderingItems: [],
     explanation:
-      'By the chain rule, you must multiply by the inner derivative d/dx(3x + 1) = 3, giving f\'(x) = 2(3x + 1) · 3 = 6(3x + 1) = 18x + 6.',
+      'By the chain rule, you must multiply by the inner derivative $\\frac{d}{dx}(3x + 1) = 3$, giving $f\'(x) = 2(3x + 1) \\cdot 3 = 6(3x + 1) = 18x + 6$.',
     misconceptionNote:
       'Forgetting to multiply by the derivative of the inner function is the most common chain-rule slip.',
+    hints: [
+      'Notice this is a composite function $g(h(x))$ with inner function $h(x) = 3x + 1$.',
+      'Remember the chain rule factor $h\'(x)$.',
+    ],
     source: {
       filename: 'Mathematics — Topic Practice (Demo)',
       page: null,
@@ -507,6 +551,10 @@ const DEMO_MATH_TOPIC_BANK: GeminiQuestion[] = [
       'Normalizing the leading coefficient to 1 first makes completing the square clean: x² - 4x + 4 = 1 leads directly to (x - 2)² = 1 and x = 2 ± 1.',
     misconceptionNote:
       'Remember to add the completing constant to both sides of the equation after dividing out the leading coefficient a.',
+    hints: [
+      'Start by making the leading coefficient equal to 1.',
+      'Move the constant term across before adding $(b/2)^2$ to both sides.',
+    ],
     source: {
       filename: 'Mathematics — Topic Practice (Demo)',
       page: null,
@@ -545,9 +593,13 @@ const DEMO_MATH_TOPIC_BANK: GeminiQuestion[] = [
     matchingPairs: [],
     orderingItems: [],
     explanation:
-      'In x = (-b ± √(b² - 4ac)) / (2a), the discriminant sits under the square root. Because no real number squared is negative, √Δ is not real when Δ < 0, so the parabola never touches the x-axis.',
+      'In $x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}$, the discriminant sits under the square root. Because no real number squared is negative, $\\sqrt{\\Delta}$ is not real when $\\Delta < 0$, so the parabola never touches the x-axis.',
     misconceptionNote:
       'A negative discriminant does not mean the equation is unsolvable in general—it specifically means there are no real solutions (only complex conjugate solutions).',
+    hints: [
+      'Write down the quadratic formula and locate where $b^2 - 4ac$ appears.',
+      'What happens when you take the square root of a negative number in the real numbers?',
+    ],
     source: {
       filename: 'Mathematics — Topic Practice (Demo)',
       page: null,

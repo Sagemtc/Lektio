@@ -30,6 +30,7 @@ export interface NewSessionDraft {
   questionCount: number;
   difficulty: QuizDifficultyConfig;
   mode: QuizMode;
+  timeLimitMinutes: number | null;
   smartMix: boolean;
   questionTypes: QuestionType[];
   focusTopics: string[];
@@ -50,6 +51,7 @@ export function createDefaultSessionDraft(): NewSessionDraft {
     questionCount: 8,
     difficulty: 'mixed',
     mode: 'practice',
+    timeLimitMinutes: null,
     smartMix: true,
     questionTypes: [...ALL_QUESTION_TYPES],
     focusTopics: [],
@@ -70,6 +72,7 @@ export function hasActiveSessionDraft(draft: NewSessionDraft): boolean {
     draft.questionCount !== 8 ||
     draft.difficulty !== 'mixed' ||
     draft.mode !== 'practice' ||
+    draft.timeLimitMinutes !== null ||
     !draft.smartMix ||
     draft.customQuizLanguage !== null
   );
@@ -117,6 +120,12 @@ export function loadDraftFromSessionStorage(): NewSessionDraft | null {
           ? parsed.difficulty
           : base.difficulty,
       mode: parsed.mode === 'exam' ? 'exam' : 'practice',
+      timeLimitMinutes:
+        typeof parsed.timeLimitMinutes === 'number' &&
+        Number.isFinite(parsed.timeLimitMinutes) &&
+        parsed.timeLimitMinutes > 0
+          ? Math.round(parsed.timeLimitMinutes)
+          : null,
       smartMix: typeof parsed.smartMix === 'boolean' ? parsed.smartMix : true,
       questionTypes:
         Array.isArray(parsed.questionTypes) && parsed.questionTypes.length > 0

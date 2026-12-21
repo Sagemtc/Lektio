@@ -6,6 +6,15 @@ import type {
 } from '@/lib/schemas/api';
 import type { LearningCollection, ProcessedDocument } from '@/lib/schemas/document';
 import type {
+  FeynmanCheckRequest,
+  FeynmanCheckResponse,
+  GenerateStudyGuideRequest,
+  ReviewCard,
+  StudyGuide,
+  TutorChatRequest,
+  TutorChatResponse,
+} from '@/lib/schemas/mastery';
+import type {
   GradingResult,
   QuizQuestion,
   QuizSession,
@@ -19,6 +28,11 @@ import type {
   ImportSummary,
   LektioDataExport,
 } from '@/lib/storage/repository';
+import {
+  createDemoStudyGuide,
+  demoEvaluateFeynman,
+  demoSocraticTutorReply,
+} from '@/lib/demo/mastery-demo';
 
 export const GITHUB_ISSUES_URL = 'https://github.com/Sagemtc/Lektio/issues';
 export const GITHUB_RELEASES_URL = 'https://github.com/Sagemtc/Lektio/releases';
@@ -76,6 +90,17 @@ export interface ExportFileSummary {
   quizzes: number;
 }
 
+const DEMO_AI_STATUS: DesktopAiAccountStatus = {
+  aiConfigured: false,
+  keyHint: null,
+  model: 'gemini-3.5-flash-lite',
+  availableModels: [
+    'gemini-3.5-flash-lite',
+    'gemini-3.8-flash',
+    'gemini-4-hydrogen',
+  ],
+};
+
 export function isTauriRuntime(): boolean {
   return (
     typeof window !== 'undefined' &&
@@ -123,6 +148,7 @@ export async function openExternalUrl(url: string): Promise<void> {
 }
 
 export async function getAiAccountStatus(): Promise<DesktopAiAccountStatus> {
+  if (!isTauriRuntime()) return DEMO_AI_STATUS;
   return callCommand<DesktopAiAccountStatus>('get_ai_account_status');
 }
 
@@ -130,6 +156,7 @@ export async function connectGeminiKey(
   apiKey: string,
   model?: string
 ): Promise<DesktopAiAccountStatus> {
+  if (!isTauriRuntime()) return DEMO_AI_STATUS;
   return callCommand<DesktopAiAccountStatus>('connect_gemini_key', {
     apiKey,
     model,
@@ -139,10 +166,12 @@ export async function connectGeminiKey(
 export async function updateGeminiModel(
   model: string
 ): Promise<DesktopAiAccountStatus> {
+  if (!isTauriRuntime()) return { ...DEMO_AI_STATUS, model };
   return callCommand<DesktopAiAccountStatus>('update_gemini_model', { model });
 }
 
 export async function disconnectGeminiKey(): Promise<DesktopAiAccountStatus> {
+  if (!isTauriRuntime()) return DEMO_AI_STATUS;
   return callCommand<DesktopAiAccountStatus>('disconnect_gemini_key');
 }
 
@@ -168,6 +197,41 @@ export async function gradeShortAnswer(
   request: GradeAnswerRequest
 ): Promise<GradeAnswerResponse> {
   return callCommand<GradeAnswerResponse>('grade_short_answer', { request });
+}
+
+export async function generateStudyGuide(
+  request: GenerateStudyGuideRequest
+): Promise<StudyGuide> {
+  if (!isTauriRuntime()) {
+    const pseudoCollection: LearningCollection = {
+      id: request.collectionId,
+      title: request.collectionTitle,
+      studyPrompt: request.studyPrompt,
+      teacherNotes: request.teacherNotes,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      documents: request.documents,
+      topics: request.focusTopics,
+    };
+    return createDemoStudyGuide(pseudoCollection, request.language);
+  }
+  return callCommand<StudyGuide>('generate_study_guide', { request });
+}
+
+export async function askSocraticTutor(
+  request: TutorChatRequest
+): Promise<TutorChatResponse> {
+  if (!isTauriRuntime()) return demoSocraticTutorReply(request);
+  return callCommand<TutorChatResponse>('ask_socratic_tutor', { request });
+}
+
+export async function evaluateFeynmanExplanation(
+  request: FeynmanCheckRequest
+): Promise<FeynmanCheckResponse> {
+  if (!isTauriRuntime()) return demoEvaluateFeynman(request);
+  return callCommand<FeynmanCheckResponse>('evaluate_feynman_explanation', {
+    request,
+  });
 }
 
 export async function dbListCollections(): Promise<LearningCollection[]> {
@@ -214,6 +278,52 @@ export async function dbDeleteQuiz(id: string): Promise<void> {
   return callCommand<void>('db_delete_quiz', { id });
 }
 
+export async function dbListReviewCards(): Promise<ReviewCard[]> {
+  return callCommand<ReviewCard[]>('db_list_review_cards');
+}
+
+export async function dbListReviewCardsByCollection(
+  collectionId: string
+): Promise<ReviewCard[]> {
+  return callCommand<ReviewCard[]>('db_list_review_cards_by_collection', {
+    collectionId,
+  });
+}
+
+export async function dbListDueReviewCards(
+  nowIso: string = new Date().toISOString()
+): Promise<ReviewCard[]> {
+  return callCommand<ReviewCard[]>('db_list_due_review_cards', { nowIso });
+}
+
+export async function dbSaveReviewCard(card: ReviewCard): Promise<void> {
+  return callCommand<void>('db_save_review_card', { card });
+}
+
+export async function dbSaveReviewCardsBatch(cards: ReviewCard[]): Promise<void> {
+  return callCommand<void>('db_save_review_cards_batch', { cards });
+}
+
+export async function dbDeleteReviewCard(id: string): Promise<void> {
+  return callCommand<void>('db_delete_review_card', { id });
+}
+
+export async function dbGetStudyGuideByCollection(
+  collectionId: string
+): Promise<StudyGuide | null> {
+  return callCommand<StudyGuide | null>('db_get_study_guide_by_collection', {
+    collectionId,
+  });
+}
+
+export async function dbSaveStudyGuide(guide: StudyGuide): Promise<void> {
+  return callCommand<void>('db_save_study_guide', { guide });
+}
+
+export async function dbDeleteStudyGuide(id: string): Promise<void> {
+  return callCommand<void>('db_delete_study_guide', { id });
+}
+
 export async function dbGetDashboardStats(): Promise<DashboardStats> {
   return callCommand<DashboardStats>('db_get_dashboard_stats');
 }
@@ -240,10 +350,24 @@ export async function dbClearAllData(): Promise<void> {
 }
 
 export async function getAppVersion(): Promise<string> {
+  if (!isTauriRuntime()) return '2.0.0';
   return callCommand<string>('get_app_version');
 }
 
 export async function checkForUpdates(): Promise<UpdateCheckResult> {
+  if (!isTauriRuntime()) {
+    return {
+      currentVersion: '2.0.0',
+      latestVersion: '2.0.0-preview',
+      updateAvailable: false,
+      releaseUrl: GITHUB_RELEASES_URL,
+      releaseNotes: null,
+      assetName: null,
+      downloadUrl: null,
+      canAutoInstall: false,
+      willRestart: false,
+    };
+  }
   return callCommand<UpdateCheckResult>('check_for_updates');
 }
 

@@ -68,6 +68,7 @@ pub fn validate_and_normalize_questions(raw_questions: Vec<GeminiQuestion>) -> V
         let options = trim_non_empty(&raw.options);
         let correct_answer = trim_non_empty(&raw.correct_answer);
         let acceptable_alternatives = trim_non_empty(&raw.acceptable_alternatives);
+        let hints: Vec<String> = trim_non_empty(&raw.hints).into_iter().take(3).collect();
 
         match raw.question_type {
             QuestionType::SingleChoice => {
@@ -95,6 +96,7 @@ pub fn validate_and_normalize_questions(raw_questions: Vec<GeminiQuestion>) -> V
                     ordering_items: raw.ordering_items,
                     explanation: raw.explanation,
                     misconception_note: raw.misconception_note,
+                    hints,
                     source: raw.source,
                     shuffled_matching_right: None,
                     shuffled_ordering_items: None,
@@ -133,6 +135,7 @@ pub fn validate_and_normalize_questions(raw_questions: Vec<GeminiQuestion>) -> V
                     ordering_items: raw.ordering_items,
                     explanation: raw.explanation,
                     misconception_note: raw.misconception_note,
+                    hints,
                     source: raw.source,
                     shuffled_matching_right: None,
                     shuffled_ordering_items: None,
@@ -181,6 +184,7 @@ pub fn validate_and_normalize_questions(raw_questions: Vec<GeminiQuestion>) -> V
                     ordering_items: raw.ordering_items,
                     explanation: raw.explanation,
                     misconception_note: raw.misconception_note,
+                    hints,
                     source: raw.source,
                     shuffled_matching_right: None,
                     shuffled_ordering_items: None,
@@ -215,6 +219,7 @@ pub fn validate_and_normalize_questions(raw_questions: Vec<GeminiQuestion>) -> V
                     ordering_items: raw.ordering_items,
                     explanation: raw.explanation,
                     misconception_note: raw.misconception_note,
+                    hints,
                     source: raw.source,
                     shuffled_matching_right: None,
                     shuffled_ordering_items: None,
@@ -252,6 +257,7 @@ pub fn validate_and_normalize_questions(raw_questions: Vec<GeminiQuestion>) -> V
                     ordering_items: raw.ordering_items,
                     explanation: raw.explanation,
                     misconception_note: raw.misconception_note,
+                    hints,
                     source: raw.source,
                     shuffled_matching_right: None,
                     shuffled_ordering_items: None,
@@ -288,6 +294,7 @@ pub fn validate_and_normalize_questions(raw_questions: Vec<GeminiQuestion>) -> V
                     ordering_items: raw.ordering_items,
                     explanation: raw.explanation,
                     misconception_note: raw.misconception_note,
+                    hints,
                     source: raw.source,
                     shuffled_matching_right: Some(shuffled_right),
                     shuffled_ordering_items: None,
@@ -318,6 +325,7 @@ pub fn validate_and_normalize_questions(raw_questions: Vec<GeminiQuestion>) -> V
                     ordering_items: items,
                     explanation: raw.explanation,
                     misconception_note: raw.misconception_note,
+                    hints,
                     source: raw.source,
                     shuffled_matching_right: None,
                     shuffled_ordering_items: Some(shuffled),
@@ -350,6 +358,7 @@ mod tests {
             ordering_items: vec![],
             explanation: "Because.".to_string(),
             misconception_note: "Careful.".to_string(),
+            hints: vec![],
             source: SourceReference {
                 filename: "notes.md".to_string(),
                 page: Some(1),
@@ -415,5 +424,24 @@ mod tests {
             .as_ref()
             .expect("shuffled ordering");
         assert_ne!(ord_shuffled, &out[6].ordering_items);
+    }
+
+    #[test]
+    fn normalizes_hints_trims_and_caps_at_three() {
+        let mut sc = base_question(QuestionType::SingleChoice);
+        sc.options = vec!["A".to_string(), "B".to_string()];
+        sc.correct_answer = vec!["A".to_string()];
+        sc.hints = vec![
+            "  Hint 1  ".to_string(),
+            "".to_string(),
+            "   ".to_string(),
+            "Hint 2".to_string(),
+            "Hint 3".to_string(),
+            "Hint 4 dropped".to_string(),
+        ];
+
+        let out = validate_and_normalize_questions(vec![sc]);
+        assert_eq!(out.len(), 1);
+        assert_eq!(out[0].hints, vec!["Hint 1", "Hint 2", "Hint 3"]);
     }
 }

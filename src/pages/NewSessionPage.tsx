@@ -6,6 +6,7 @@ import {
   AlertCircle,
   ArrowRight,
   Check,
+  Clock,
   FileText,
   FlaskConical,
   GraduationCap,
@@ -56,6 +57,9 @@ export default function NewSessionPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const existingCollectionId = searchParams.get('collectionId');
+  const queryFocus = searchParams.get('focus');
+  const queryMode = searchParams.get('mode');
+  const appliedQueryRef = useRef<string>('');
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { preferredQuizLanguage, t } = useI18n();
   const { aiConfig, openAiDialog } = useAiAccount();
@@ -81,6 +85,7 @@ export default function NewSessionPage() {
     questionCount,
     difficulty,
     mode,
+    timeLimitMinutes,
     smartMix,
     questionTypes,
     focusTopics,
@@ -95,29 +100,65 @@ export default function NewSessionPage() {
   }, [t.newSession.pageTitle]);
 
   useEffect(() => {
-    if (!existingCollectionId) return;
-    if (loadedFromCollectionId === existingCollectionId) return;
+    const parsedFocus = queryFocus
+      ? Array.from(
+          new Set(
+            queryFocus
+              .split(',')
+              .map((s) => s.trim())
+              .filter(Boolean)
+          )
+        )
+      : null;
+    const parsedMode =
+      queryMode === 'exam' || queryMode === 'practice' ? queryMode : null;
+    const queryKey = `${existingCollectionId ?? ''}|${queryFocus ?? ''}|${queryMode ?? ''}`;
 
-    let cancelled = false;
-    storageRepo.getCollection(existingCollectionId).then((col) => {
-      if (cancelled || !col) return;
-      updateDraft({
-        collectionId: col.id,
-        loadedFromCollectionId: col.id,
-        collectionTitle: col.title,
-        documents: col.documents,
-        selectedDocIds: col.documents.map((d) => d.id),
-        studyPrompt: col.studyPrompt ?? '',
-        teacherNotes: col.teacherNotes ?? '',
-        sourceMode:
-          col.documents.length === 0 && col.studyPrompt ? 'topic' : 'documents',
+    if (existingCollectionId && loadedFromCollectionId !== existingCollectionId) {
+      let cancelled = false;
+      storageRepo.getCollection(existingCollectionId).then((col) => {
+        if (cancelled || !col) return;
+        appliedQueryRef.current = queryKey;
+        updateDraft((prev) => ({
+          ...prev,
+          collectionId: col.id,
+          loadedFromCollectionId: col.id,
+          collectionTitle: col.title,
+          documents: col.documents,
+          selectedDocIds: col.documents.map((d) => d.id),
+          studyPrompt: col.studyPrompt ?? '',
+          teacherNotes: col.teacherNotes ?? '',
+          sourceMode:
+            col.documents.length === 0 && col.studyPrompt ? 'topic' : 'documents',
+          ...(parsedFocus && parsedFocus.length > 0
+            ? { focusTopics: parsedFocus }
+            : {}),
+          ...(parsedMode ? { mode: parsedMode } : {}),
+        }));
       });
-    });
 
-    return () => {
-      cancelled = true;
-    };
-  }, [existingCollectionId, loadedFromCollectionId, updateDraft]);
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    if ((parsedFocus || parsedMode) && appliedQueryRef.current !== queryKey) {
+      appliedQueryRef.current = queryKey;
+      updateDraft((prev) => ({
+        ...prev,
+        ...(parsedFocus && parsedFocus.length > 0
+          ? { focusTopics: parsedFocus }
+          : {}),
+        ...(parsedMode ? { mode: parsedMode } : {}),
+      }));
+    }
+  }, [
+    existingCollectionId,
+    loadedFromCollectionId,
+    queryFocus,
+    queryMode,
+    updateDraft,
+  ]);
 
   const applyParsedDocuments = useCallback(
     (
@@ -248,11 +289,12 @@ export default function NewSessionPage() {
   };
 
   const availableTopics = Array.from(
-    new Set(
-      documents
+    new Set([
+      ...documents
         .filter((d) => selectedDocIds.includes(d.id))
-        .flatMap((d) => d.detectedTopics)
-    )
+        .flatMap((d) => d.detectedTopics),
+      ...focusTopics,
+    ])
   ).slice(0, 18);
 
   const removeDocument = (docId: string) => {
@@ -362,6 +404,9 @@ export default function NewSessionPage() {
           focusTopics,
           language: language === 'auto' ? 'en' : language,
         });
+        if (mode === 'exam' && timeLimitMinutes) {
+          demoQuiz.timeLimitSeconds = timeLimitMinutes * 60;
+        }
         await storageRepo.saveCollection(tempCol);
         await storageRepo.saveQuiz(demoQuiz);
         resetDraft();
@@ -434,6 +479,10 @@ export default function NewSessionPage() {
         answers: {},
         results: {},
         elapsedSeconds: 0,
+        timeLimitSeconds:
+          mode === 'exam' && timeLimitMinutes
+            ? timeLimitMinutes * 60
+            : undefined,
       };
       await storageRepo.saveQuiz(quiz);
       resetDraft();
@@ -1033,6 +1082,41 @@ export default function NewSessionPage() {
                     </span>
                   </button>
                 </div>
+
+                {mode === 'exam' && (
+                  <div className="mt-3 rounded-[6px] border border-border-subtle bg-canvas p-3">
+                    <span className="flex items-center gap-1.5 text-xs font-medium text-ink">
+                      <Clock className="h-3.5 w-3.5 text-accent-text" aria-hidden="true" />
+                      <span>{t.v2Quiz.timeLimitLabel}</span>
+                    </span>
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {([null, 10, 20, 30, 45, 60] as const).map((mins) => {
+                        const active = timeLimitMinutes === mins;
+                        return (
+                          <button
+                            key={mins === null ? 'none' : mins}
+                            type="button"
+                            onClick={() =>
+                              updateDraft({ timeLimitMinutes: mins })
+                            }
+                            className={cn(
+                              'min-h-8 rounded-[5px] border px-2.5 py-1 font-mono text-xs transition-colors',
+                              active
+                                ? 'border-accent-solid bg-accent-solid text-white'
+                                : 'border-border-subtle bg-surface text-ink-secondary hover:border-border-strong hover:text-ink'
+                            )}
+                          >
+                            {mins === null
+                              ? t.v2Quiz.timeLimitNone
+                              : interpolate(t.v2Quiz.timeLimitMinutes, {
+                                  min: mins,
+                                })}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div>

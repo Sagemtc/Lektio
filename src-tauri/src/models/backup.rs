@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 use super::document::LearningCollection;
+use super::mastery::{ReviewCard, StudyGuide};
 use super::quiz::QuizSession;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -22,6 +23,10 @@ pub struct LektioDataExport {
     pub ai_transparency_notice: String,
     pub collections: Vec<LearningCollection>,
     pub quizzes: Vec<ExportedQuizSession>,
+    #[serde(default)]
+    pub review_cards: Vec<ReviewCard>,
+    #[serde(default)]
+    pub study_guides: Vec<StudyGuide>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]

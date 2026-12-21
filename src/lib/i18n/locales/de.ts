@@ -1,4 +1,7 @@
 import type { TranslationDictionary } from './en';
+import { v2Hub } from './v2-hub';
+import { v2Quiz } from './v2-quiz';
+import { v2Review } from './v2-review';
 
 export const de: TranslationDictionary = {
   common: {
@@ -479,4 +482,7 @@ export const de: TranslationDictionary = {
     step4Body:
       'Wechsle zwischen Hell/Dunkel, wähle deine Akzentfarbe, ändere die Sprache, prüfe Updates oder exportiere JSON-Backups.',
   },
+  v2Quiz: v2Quiz.de,
+  v2Hub: v2Hub.de,
+  v2Review: v2Review.de,
 };

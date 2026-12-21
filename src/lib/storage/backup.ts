@@ -3,6 +3,12 @@ import {
   LearningCollectionSchema,
   type LearningCollection,
 } from '@/lib/schemas/document';
+import {
+  ReviewCardSchema,
+  StudyGuideSchema,
+  type ReviewCard,
+  type StudyGuide,
+} from '@/lib/schemas/mastery';
 import { QuizSessionSchema, type QuizSession } from '@/lib/schemas/quiz';
 
 export const MAX_BACKUP_BYTES = 25 * 1024 * 1024; // 25 MB
@@ -18,6 +24,8 @@ export const LektioDataExportSchema = z.object({
   aiTransparencyNotice: z.string().optional(),
   collections: z.array(LearningCollectionSchema),
   quizzes: z.array(ExportedQuizSessionSchema),
+  reviewCards: z.array(ReviewCardSchema).optional(),
+  studyGuides: z.array(StudyGuideSchema).optional(),
 });
 
 export type ValidatedBackup = z.infer<typeof LektioDataExportSchema>;
@@ -45,6 +53,8 @@ export interface ImportConflictAnalysis {
 export interface ImportOperations {
   collectionsToPut: LearningCollection[];
   quizzesToPut: QuizSession[];
+  reviewCardsToPut: ReviewCard[];
+  studyGuidesToPut: StudyGuide[];
   collectionsAdded: number;
   collectionsReplaced: number;
   collectionsSkipped: number;
@@ -127,6 +137,8 @@ export function buildImportOperations(
 ): ImportOperations {
   const collectionsToPut: LearningCollection[] = [];
   const quizzesToPut: QuizSession[] = [];
+  const reviewCardsToPut: ReviewCard[] = [];
+  const studyGuidesToPut: StudyGuide[] = [];
   let collectionsAdded = 0;
   let collectionsReplaced = 0;
   let collectionsSkipped = 0;
@@ -197,9 +209,47 @@ export function buildImportOperations(
     quizzesAdded++;
   }
 
+  for (const card of incoming.reviewCards ?? []) {
+    if (strategy === 'copy') {
+      const mappedCollectionId =
+        remappedCollectionIds.get(card.collectionId) ?? card.collectionId;
+      const nextCardId =
+        remappedCollectionIds.has(card.collectionId)
+          ? crypto.randomUUID()
+          : card.id;
+      reviewCardsToPut.push({
+        ...card,
+        id: nextCardId,
+        collectionId: mappedCollectionId,
+      });
+    } else {
+      reviewCardsToPut.push(card);
+    }
+  }
+
+  for (const guide of incoming.studyGuides ?? []) {
+    if (strategy === 'copy') {
+      const mappedCollectionId =
+        remappedCollectionIds.get(guide.collectionId) ?? guide.collectionId;
+      const nextGuideId =
+        remappedCollectionIds.has(guide.collectionId)
+          ? crypto.randomUUID()
+          : guide.id;
+      studyGuidesToPut.push({
+        ...guide,
+        id: nextGuideId,
+        collectionId: mappedCollectionId,
+      });
+    } else {
+      studyGuidesToPut.push(guide);
+    }
+  }
+
   return {
     collectionsToPut,
     quizzesToPut,
+    reviewCardsToPut,
+    studyGuidesToPut,
     collectionsAdded,
     collectionsReplaced,
     collectionsSkipped,

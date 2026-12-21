@@ -47,6 +47,22 @@ pub enum CognitiveLevel {
     Reasoning,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ConfidenceLevel {
+    Guess,
+    Unsure,
+    Certain,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ErrorTag {
+    Conceptual,
+    Memory,
+    Careless,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GradingCriterion {
@@ -89,6 +105,8 @@ pub struct GeminiQuestion {
     pub ordering_items: Vec<String>,
     pub explanation: String,
     pub misconception_note: String,
+    #[serde(default)]
+    pub hints: Vec<String>,
     pub source: SourceReference,
 }
 
@@ -119,6 +137,8 @@ pub struct QuizQuestion {
     pub ordering_items: Vec<String>,
     pub explanation: String,
     pub misconception_note: String,
+    #[serde(default)]
+    pub hints: Vec<String>,
     pub source: SourceReference,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub shuffled_matching_right: Option<Vec<String>>,
@@ -139,6 +159,14 @@ pub struct UserAnswer {
     pub matched_pairs: Option<HashMap<String, String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ordered_items: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub confidence: Option<ConfidenceLevel>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hints_used: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error_tag: Option<ErrorTag>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub flagged: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -225,6 +253,8 @@ pub struct QuizSession {
     pub answers: HashMap<String, UserAnswer>,
     pub results: HashMap<String, GradingResult>,
     pub elapsed_seconds: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub time_limit_seconds: Option<u64>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
