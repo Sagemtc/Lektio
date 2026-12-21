@@ -257,3 +257,28 @@ pub fn feynman_check_json_schema() -> Value {
         }
     })
 }
+
+pub fn flashcards_json_schema() -> Value {
+    json!({
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["language", "cards"],
+        "properties": {
+            "language": { "type": "string" },
+            "cards": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["topic", "front", "back", "source"],
+                    "properties": {
+                        "topic": { "type": "string" },
+                        "front": { "type": "string" },
+                        "back": { "type": "string" },
+                        "source": source_reference_schema(true)
+                    }
+                }
+            }
+        }
+    })
+}

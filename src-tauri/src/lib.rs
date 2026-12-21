@@ -71,6 +71,7 @@ pub fn run() {
             commands::quiz::generate_quiz,
             commands::quiz::grade_short_answer,
             commands::mastery::generate_study_guide,
+            commands::mastery::generate_flashcards,
             commands::mastery::ask_socratic_tutor,
             commands::mastery::evaluate_feynman_explanation,
             commands::updater::get_app_version,

@@ -212,6 +212,231 @@ export function createDemoStudyGuide(
   };
 }
 
+export function createDemoGeneratedFlashcards(
+  collection: LearningCollection,
+  count: number,
+  language: string,
+  focusTopic?: string
+): ReviewCard[] {
+  const de = isGerman(language);
+  const targetCount = Math.max(1, Math.min(20, Math.round(count)));
+  const nowIso = new Date().toISOString();
+  const focusLower = focusTopic?.trim().toLowerCase() ?? '';
+
+  if (collection.id === 'demo-collection-respiration') {
+    const baseCards = createDemoReviewCards(collection).map((card) => ({
+      ...card,
+      id: crypto.randomUUID(),
+      state: 'new' as const,
+      reps: 0,
+      lapses: 0,
+      stability: 1.0,
+      difficulty: 5.0,
+      dueAt: nowIso,
+      lastReviewedAt: undefined,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    }));
+
+    const extraCards: ReviewCard[] = [
+      {
+        id: crypto.randomUUID(),
+        collectionId: collection.id,
+        topic: 'Citric Acid Cycle',
+        front: de
+          ? 'Was entsteht pro Durchlauf des **Citratzyklus** aus einem Acetyl-CoA?'
+          : 'What is produced per turn of the **Citric Acid Cycle** from one acetyl-CoA?',
+        back: de
+          ? '**3 NADH, 1 $\\text{FADH}_2$, 1 GTP/ATP** und **2 $\\text{CO}_2$**.'
+          : '**3 NADH, 1 $\\text{FADH}_2$, 1 GTP/ATP**, and **2 $\\text{CO}_2$**.',
+        source: {
+          filename: 'cellular-respiration-lecture.md',
+          page: 3,
+          section: 'Pyruvate Oxidation and the Citric Acid Cycle',
+          excerpt:
+            'Each turn of the citric acid cycle produces 3 NADH, 1 FADH2, 1 GTP/ATP, and 2 CO2.',
+        },
+        stability: 1.0,
+        difficulty: 5.0,
+        reps: 0,
+        lapses: 0,
+        state: 'new',
+        dueAt: nowIso,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      },
+      {
+        id: crypto.randomUUID(),
+        collectionId: collection.id,
+        topic: 'Oxidative Phosphorylation',
+        front: de
+          ? 'Welche Rolle spielt **Sauerstoff ($\\text{O}_2$)** am Ende der Atmungskette?'
+          : 'What role does **oxygen ($\\text{O}_2$)** play at the end of the electron transport chain?',
+        back: de
+          ? 'Sauerstoff ist der **terminale Elektronenakzeptor** an Komplex IV und bildet mit $\\text{H}^+$ Wasser ($\\text{H}_2\\text{O}$).'
+          : 'Oxygen acts as the **terminal electron acceptor** at Complex IV, combining with electrons and $\\text{H}^+$ to form $\\text{H}_2\\text{O}$.',
+        source: {
+          filename: 'cellular-respiration-lecture.md',
+          page: 4,
+          section: 'Oxidative Phosphorylation and Chemiosmosis',
+          excerpt:
+            'Oxygen is the terminal electron acceptor at Complex IV, forming water.',
+        },
+        stability: 1.0,
+        difficulty: 5.0,
+        reps: 0,
+        lapses: 0,
+        state: 'new',
+        dueAt: nowIso,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      },
+      {
+        id: crypto.randomUUID(),
+        collectionId: collection.id,
+        topic: 'Glycolysis',
+        front: de
+          ? 'Wo findet die **Glykolyse** statt und benötigt sie Sauerstoff?'
+          : 'Where does **glycolysis** occur, and does it require oxygen?',
+        back: de
+          ? 'Im **Cytosol** (Zytoplasma); sie läuft **anaerob** (ohne Sauerstoff) ab.'
+          : 'In the **cytosol**; it does **not** require oxygen (anaerobic).',
+        source: {
+          filename: 'cellular-respiration-lecture.md',
+          page: 2,
+          section: 'Glycolysis',
+          excerpt: 'Glycolysis takes place in the cytosol and does not require oxygen.',
+        },
+        stability: 1.0,
+        difficulty: 5.0,
+        reps: 0,
+        lapses: 0,
+        state: 'new',
+        dueAt: nowIso,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      },
+      {
+        id: crypto.randomUUID(),
+        collectionId: collection.id,
+        topic: 'PFK-1 Regulation',
+        front: de
+          ? 'Warum hemmt hohes **Citrat** das Enzym **PFK-1**?'
+          : 'Why does high **citrate** inhibit **PFK-1**?',
+        back: de
+          ? 'Hohes Citrat signalisiert, dass im Citratzyklus reichlich Zwischenprodukte und Energie vorhanden sind — die Glykolyse wird gedrosselt.'
+          : 'High citrate signals abundant biosynthetic intermediates and energy in the citric acid cycle, slowing glycolysis via feedback inhibition.',
+        source: {
+          filename: 'glycolysis-lab-notes.txt',
+          page: 1,
+          section: 'Phosphofructokinase-1 (PFK-1) Regulation',
+          excerpt: 'High ATP and citrate inhibit PFK-1, whereas AMP and fructose-2,6-bisphosphate activate it.',
+        },
+        stability: 1.0,
+        difficulty: 5.0,
+        reps: 0,
+        lapses: 0,
+        state: 'new',
+        dueAt: nowIso,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      },
+    ];
+
+    const pool = [...baseCards, ...extraCards];
+    const filtered = focusLower
+      ? pool.filter(
+          (c) =>
+            c.topic.toLowerCase().includes(focusLower) ||
+            c.front.toLowerCase().includes(focusLower) ||
+            c.back.toLowerCase().includes(focusLower)
+        )
+      : pool;
+    const chosen = filtered.length > 0 ? filtered : pool;
+    return chosen.slice(0, targetCount);
+  }
+
+  // Generic generator for ANY user collection (documents or topic-only)
+  const allSections = collection.documents.flatMap((d) => d.sections);
+  const matchingSections = focusLower
+    ? allSections.filter(
+        (s) =>
+          (s.heading ?? '').toLowerCase().includes(focusLower) ||
+          s.content.toLowerCase().includes(focusLower)
+      )
+    : allSections;
+  const sectionsToUse = matchingSections.length > 0 ? matchingSections : allSections;
+
+  const cards: ReviewCard[] = [];
+  for (const sec of sectionsToUse) {
+    if (cards.length >= targetCount) break;
+    const topic = sec.heading?.trim() || collection.topics[0] || collection.title;
+    const sentences = sec.content
+      .split(/(?<=[.!?])\s+/)
+      .map((s) => s.trim())
+      .filter((s) => s.length >= 20);
+    const snippet = sentences.slice(0, 2).join(' ').slice(0, 260) || sec.content.slice(0, 260);
+    cards.push({
+      id: crypto.randomUUID(),
+      collectionId: collection.id,
+      topic,
+      front: de
+        ? `Erkläre die Kernaussage zu **${topic}** (${sec.filename}).`
+        : `What is the core takeaway about **${topic}**?`,
+      back: snippet,
+      source: {
+        filename: sec.filename,
+        page: sec.page ?? null,
+        section: sec.heading ?? null,
+        excerpt: snippet.slice(0, 180),
+      },
+      stability: 1.0,
+      difficulty: 5.0,
+      reps: 0,
+      lapses: 0,
+      state: 'new',
+      dueAt: nowIso,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    });
+  }
+
+  if (cards.length < targetCount) {
+    const topicList =
+      focusTopic?.trim()
+        ? [focusTopic.trim(), ...collection.topics]
+        : collection.topics.length > 0
+          ? collection.topics
+          : [collection.studyPrompt?.slice(0, 60) || collection.title];
+    const uniqueTopics = Array.from(new Set(topicList.filter(Boolean)));
+    for (const topic of uniqueTopics) {
+      if (cards.length >= targetCount) break;
+      if (cards.some((c) => c.topic.toLowerCase() === topic.toLowerCase())) continue;
+      cards.push({
+        id: crypto.randomUUID(),
+        collectionId: collection.id,
+        topic,
+        front: de
+          ? `Wie würdest du **${topic}** einfach erklären und warum ist es wichtig?`
+          : `How would you explain **${topic}** simply, and why does it matter?`,
+        back: de
+          ? `Bearbeite diese Karte mit deinen Notizen zu **${topic}** oder verbinde einen Gemini-API-Key für KI-generierte Karten.`
+          : `Edit this card with your key formula/definition for **${topic}**, or connect a Gemini API key for AI-generated cards.`,
+        stability: 1.0,
+        difficulty: 5.0,
+        reps: 0,
+        lapses: 0,
+        state: 'new',
+        dueAt: nowIso,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      });
+    }
+  }
+
+  return cards.slice(0, targetCount);
+}
+
 export function createDemoReviewCards(
   collection: LearningCollection
 ): ReviewCard[] {

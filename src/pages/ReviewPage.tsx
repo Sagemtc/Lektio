@@ -5,15 +5,18 @@ import {
   Clock,
   Eye,
   Layers,
+  Loader2,
+  Pencil,
   Plus,
   Search,
   Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
-import { useI18n } from '@/components/AppProviders';
+import { useAiAccount, useI18n } from '@/components/AppProviders';
 import { RichText } from '@/components/RichText';
 import { SourceCitation } from '@/components/quiz/SourceCitation';
+import { createDemoGeneratedFlashcards } from '@/lib/demo/mastery-demo';
 import { interpolate } from '@/lib/i18n';
 import type { LearningCollection } from '@/lib/schemas/document';
 import type { CardState, ReviewCard } from '@/lib/schemas/mastery';
@@ -26,6 +29,7 @@ import {
   type FsrsRating,
 } from '@/lib/study/fsrs';
 import { DATA_CHANGE_EVENT, storageRepo } from '@/lib/storage/tauri-sqlite';
+import { generateFlashcards } from '@/lib/tauri/commands';
 import { cn } from '@/lib/utils';
 
 type ReviewMode = 'due' | 'all';
@@ -34,8 +38,10 @@ const MS_PER_DAY = 86_400_000;
 
 export default function ReviewPage() {
   const { locale, t } = useI18n();
+  const { aiConfig } = useAiAccount();
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedCollectionId = searchParams.get('collectionId') ?? '';
+  const shouldAutoGenerate = searchParams.get('generate') === '1';
 
   const [collections, setCollections] = useState<LearningCollection[]>([]);
   const [cards, setCards] = useState<ReviewCard[]>([]);
@@ -48,15 +54,29 @@ export default function ReviewPage() {
   const [savingRating, setSavingRating] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Add custom card dialog state
+  // Add / Edit card dialog state
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [editingCard, setEditingCard] = useState<ReviewCard | null>(null);
+  const [previewMode, setPreviewMode] = useState(false);
   const [newCollectionId, setNewCollectionId] = useState('');
   const [newTopic, setNewTopic] = useState('');
   const [newFront, setNewFront] = useState('');
   const [newBack, setNewBack] = useState('');
   const [formError, setFormError] = useState('');
   const [savingCard, setSavingCard] = useState(false);
+
+  // Generate flashcards dialog state
+  const genDialogRef = useRef<HTMLDialogElement>(null);
+  const autoOpenedGenRef = useRef(false);
+  const [genDialogOpen, setGenDialogOpen] = useState(false);
+  const [genCollectionId, setGenCollectionId] = useState('');
+  const [genCount, setGenCount] = useState(8);
+  const [genFocus, setGenFocus] = useState('');
+  const [genLoading, setGenLoading] = useState(false);
+  const [genError, setGenError] = useState('');
+  const [genDrafts, setGenDrafts] = useState<ReviewCard[]>([]);
+  const [genSaving, setGenSaving] = useState(false);
 
   useEffect(() => {
     document.title = `${t.v2Review.title} — Lektio`;
@@ -180,7 +200,7 @@ export default function ReviewPage() {
 
   // Keyboard shortcuts for active recall queue
   useEffect(() => {
-    if (mode !== 'due' || !currentCard || dialogOpen) return;
+    if (mode !== 'due' || !currentCard || dialogOpen || genDialogOpen) return;
 
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -219,9 +239,11 @@ export default function ReviewPage() {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [mode, currentCard, dialogOpen, revealed, handleRate]);
+  }, [mode, currentCard, dialogOpen, genDialogOpen, revealed, handleRate]);
 
   const openAddDialog = () => {
+    setEditingCard(null);
+    setPreviewMode(false);
     setNewCollectionId(selectedCollectionId || collections[0]?.id || '');
     setNewTopic('');
     setNewFront('');
@@ -231,12 +253,149 @@ export default function ReviewPage() {
     dialogRef.current?.showModal();
   };
 
+  const openEditDialog = (card: ReviewCard) => {
+    setEditingCard(card);
+    setPreviewMode(false);
+    setNewCollectionId(card.collectionId);
+    setNewTopic(card.topic);
+    setNewFront(card.front);
+    setNewBack(card.back);
+    setFormError('');
+    setDialogOpen(true);
+    dialogRef.current?.showModal();
+  };
+
   const closeAddDialog = () => {
     dialogRef.current?.close();
     setDialogOpen(false);
+    setEditingCard(null);
+    setPreviewMode(false);
   };
 
-  const handleCreateCard = async (e: React.FormEvent) => {
+  const openGenerateDialog = useCallback(
+    (colIdOverride?: string) => {
+      setGenCollectionId(
+        colIdOverride || selectedCollectionId || collections[0]?.id || ''
+      );
+      setGenCount(8);
+      setGenFocus('');
+      setGenError('');
+      setGenDrafts([]);
+      setGenDialogOpen(true);
+      genDialogRef.current?.showModal();
+    },
+    [selectedCollectionId, collections]
+  );
+
+  const closeGenerateDialog = () => {
+    genDialogRef.current?.close();
+    setGenDialogOpen(false);
+    setGenError('');
+    if (searchParams.get('generate')) {
+      const nextParams = new URLSearchParams(searchParams);
+      nextParams.delete('generate');
+      setSearchParams(nextParams, { replace: true });
+    }
+  };
+
+  useEffect(() => {
+    if (
+      !loading &&
+      shouldAutoGenerate &&
+      collections.length > 0 &&
+      !autoOpenedGenRef.current
+    ) {
+      autoOpenedGenRef.current = true;
+      const targetId = selectedCollectionId || collections[0]?.id || '';
+      setGenCollectionId(targetId);
+      setGenCount(8);
+      setGenFocus('');
+      setGenError('');
+      setGenDrafts([]);
+      setGenDialogOpen(true);
+      genDialogRef.current?.showModal();
+    }
+  }, [loading, shouldAutoGenerate, collections, selectedCollectionId]);
+
+  const handleGenerateDrafts = async () => {
+    const targetCol = collections.find((c) => c.id === genCollectionId);
+    if (!targetCol) return;
+    setGenLoading(true);
+    setGenError('');
+    try {
+      let generated: ReviewCard[];
+      if (aiConfig?.aiConfigured && !targetCol.isDemo) {
+        generated = await generateFlashcards({
+          collectionId: targetCol.id,
+          collectionTitle: targetCol.title,
+          documents: targetCol.documents,
+          studyPrompt: targetCol.studyPrompt,
+          teacherNotes: targetCol.teacherNotes,
+          focusTopics: genFocus.trim()
+            ? [genFocus.trim()]
+            : targetCol.topics.slice(0, 6),
+          cardCount: genCount,
+          language: locale,
+        });
+      } else {
+        generated = createDemoGeneratedFlashcards(
+          targetCol,
+          genCount,
+          locale,
+          genFocus.trim() || undefined
+        );
+      }
+      setGenDrafts(generated);
+    } catch (err) {
+      setGenError(
+        `${t.v2Review.generateErrorPrefix} ${
+          err instanceof Error ? err.message : String(err)
+        }`
+      );
+    } finally {
+      setGenLoading(false);
+    }
+  };
+
+  const updateDraftField = (
+    draftId: string,
+    field: 'topic' | 'front' | 'back',
+    value: string
+  ) => {
+    setGenDrafts((prev) =>
+      prev.map((d) => (d.id === draftId ? { ...d, [field]: value } : d))
+    );
+  };
+
+  const removeDraft = (draftId: string) => {
+    setGenDrafts((prev) => prev.filter((d) => d.id !== draftId));
+  };
+
+  const handleSaveDrafts = async () => {
+    const validDrafts = genDrafts
+      .map((d) => ({
+        ...d,
+        topic: d.topic.trim() || 'General',
+        front: d.front.trim(),
+        back: d.back.trim(),
+      }))
+      .filter((d) => d.front.length > 0 && d.back.length > 0);
+    if (validDrafts.length === 0) return;
+    setGenSaving(true);
+    try {
+      await storageRepo.saveReviewCardsBatch(validDrafts);
+      setCards((prev) => [...validDrafts, ...prev]);
+      setNowMs(Date.now());
+      setMode('due');
+      setPracticeAhead(false);
+      setRevealed(false);
+      closeGenerateDialog();
+    } finally {
+      setGenSaving(false);
+    }
+  };
+
+  const handleCreateOrUpdateCard = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newCollectionId || !newFront.trim() || !newBack.trim()) {
       setFormError(t.v2Review.validationRequired);
@@ -246,14 +405,29 @@ export default function ReviewPage() {
     setSavingCard(true);
     setFormError('');
     try {
-      const card = createNewReviewCard({
-        collectionId: newCollectionId,
-        topic: newTopic.trim() || 'General',
-        front: newFront.trim(),
-        back: newBack.trim(),
-      });
-      await storageRepo.saveReviewCard(card);
-      setCards((prev) => [card, ...prev]);
+      if (editingCard) {
+        const updated: ReviewCard = {
+          ...editingCard,
+          collectionId: newCollectionId,
+          topic: newTopic.trim() || 'General',
+          front: newFront.trim(),
+          back: newBack.trim(),
+          updatedAt: new Date().toISOString(),
+        };
+        await storageRepo.saveReviewCard(updated);
+        setCards((prev) =>
+          prev.map((c) => (c.id === updated.id ? updated : c))
+        );
+      } else {
+        const card = createNewReviewCard({
+          collectionId: newCollectionId,
+          topic: newTopic.trim() || 'General',
+          front: newFront.trim(),
+          back: newBack.trim(),
+        });
+        await storageRepo.saveReviewCard(card);
+        setCards((prev) => [card, ...prev]);
+      }
       closeAddDialog();
     } finally {
       setSavingCard(false);
@@ -343,15 +517,26 @@ export default function ReviewPage() {
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={openAddDialog}
-            disabled={collections.length === 0}
-            className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 self-start rounded-[6px] bg-accent-solid px-3.5 py-2 text-sm font-medium text-white transition-colors hover:bg-accent-solid-hover disabled:cursor-not-allowed disabled:opacity-50 sm:self-auto"
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            <span>{t.v2Review.addCard}</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+            <button
+              type="button"
+              onClick={() => openGenerateDialog()}
+              disabled={collections.length === 0}
+              className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-[6px] bg-accent-solid px-3.5 py-2 text-sm font-medium text-white transition-colors hover:bg-accent-solid-hover disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <Sparkles className="h-4 w-4" aria-hidden="true" />
+              <span>{t.v2Review.generateCards}</span>
+            </button>
+            <button
+              type="button"
+              onClick={openAddDialog}
+              disabled={collections.length === 0}
+              className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-[6px] border border-border-strong bg-surface px-3.5 py-2 text-sm font-medium text-ink transition-colors hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              <span>{t.v2Review.addCard}</span>
+            </button>
+          </div>
         </header>
 
         {/* Controls Bar */}
@@ -465,14 +650,25 @@ export default function ReviewPage() {
                         {currentCard.topic}
                       </span>
                     </div>
-                    <span
-                      className={cn(
-                        'rounded-[4px] border px-2 py-0.5 font-mono text-[11px] font-semibold',
-                        stateBadgeClass(currentCard.state)
-                      )}
-                    >
-                      {stateLabel(currentCard.state)}
-                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <span
+                        className={cn(
+                          'rounded-[4px] border px-2 py-0.5 font-mono text-[11px] font-semibold',
+                          stateBadgeClass(currentCard.state)
+                        )}
+                      >
+                        {stateLabel(currentCard.state)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => openEditDialog(currentCard)}
+                        title={t.v2Review.editCardAria}
+                        aria-label={t.v2Review.editCardAria}
+                        className="inline-flex h-7 w-7 items-center justify-center rounded-[5px] text-ink-muted transition-colors hover:bg-subtle hover:text-ink"
+                      >
+                        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
                   </div>
 
                   {/* Front */}
@@ -558,14 +754,24 @@ export default function ReviewPage() {
                   {t.v2Review.noCardsDesc}
                 </p>
                 {collections.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={openAddDialog}
-                    className="mt-5 inline-flex min-h-10 items-center gap-1.5 rounded-[6px] bg-accent-solid px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-accent-solid-hover"
-                  >
-                    <Plus className="h-4 w-4" aria-hidden="true" />
-                    <span>{t.v2Review.addCard}</span>
-                  </button>
+                  <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => openGenerateDialog()}
+                      className="inline-flex min-h-10 items-center gap-1.5 rounded-[6px] bg-accent-solid px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-accent-solid-hover"
+                    >
+                      <Sparkles className="h-4 w-4" aria-hidden="true" />
+                      <span>{t.v2Review.generateCards}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={openAddDialog}
+                      className="inline-flex min-h-10 items-center gap-1.5 rounded-[6px] border border-border-strong bg-surface px-4 py-2 text-sm font-medium text-ink transition-colors hover:bg-subtle"
+                    >
+                      <Plus className="h-4 w-4" aria-hidden="true" />
+                      <span>{t.v2Review.addCard}</span>
+                    </button>
+                  </div>
                 )}
               </div>
             ) : (
@@ -658,7 +864,7 @@ export default function ReviewPage() {
                         {t.v2Review.columnRetention}
                       </th>
                       <th className="px-3 py-2.5">{t.v2Review.columnDue}</th>
-                      <th className="w-12 px-3 py-2.5" />
+                      <th className="w-20 px-3 py-2.5" />
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border-subtle">
@@ -717,15 +923,26 @@ export default function ReviewPage() {
                             )}
                           </td>
                           <td className="px-3 py-3 text-right">
-                            <button
-                              type="button"
-                              onClick={() => void handleDeleteCard(card.id)}
-                              aria-label={t.v2Review.deleteCardAria}
-                              title={t.v2Review.deleteCardAria}
-                              className="inline-flex h-8 w-8 items-center justify-center rounded-[5px] text-ink-muted transition-colors hover:bg-incorrect-bg hover:text-incorrect"
-                            >
-                              <Trash2 className="h-4 w-4" aria-hidden="true" />
-                            </button>
+                            <div className="inline-flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => openEditDialog(card)}
+                                aria-label={t.v2Review.editCardAria}
+                                title={t.v2Review.editCardAria}
+                                className="inline-flex h-8 w-8 items-center justify-center rounded-[5px] text-ink-muted transition-colors hover:bg-subtle hover:text-ink"
+                              >
+                                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void handleDeleteCard(card.id)}
+                                aria-label={t.v2Review.deleteCardAria}
+                                title={t.v2Review.deleteCardAria}
+                                className="inline-flex h-8 w-8 items-center justify-center rounded-[5px] text-ink-muted transition-colors hover:bg-incorrect-bg hover:text-incorrect"
+                              >
+                                <Trash2 className="h-4 w-4" aria-hidden="true" />
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       );
@@ -738,24 +955,33 @@ export default function ReviewPage() {
         )}
       </main>
 
-      {/* Add Custom Card Native Dialog */}
+      {/* Add / Edit Card Native Dialog */}
       <dialog
         ref={dialogRef}
-        onClose={() => setDialogOpen(false)}
+        onClose={() => {
+          setDialogOpen(false);
+          setEditingCard(null);
+          setPreviewMode(false);
+        }}
         aria-labelledby="add-card-dialog-title"
         className="w-full max-w-lg rounded-[10px] border border-border-subtle bg-surface p-0 text-ink shadow-xl backdrop:bg-black/40"
       >
-        <form onSubmit={(e) => void handleCreateCard(e)} className="p-5 sm:p-6">
+        <form
+          onSubmit={(e) => void handleCreateOrUpdateCard(e)}
+          className="p-5 sm:p-6"
+        >
           <div className="flex items-start justify-between gap-3">
             <div>
               <h2
                 id="add-card-dialog-title"
                 className="text-lg font-semibold text-ink"
               >
-                {t.v2Review.dialogTitle}
+                {editingCard
+                  ? t.v2Review.editDialogTitle
+                  : t.v2Review.dialogTitle}
               </h2>
               <p className="mt-0.5 text-xs text-ink-secondary">
-                {t.v2Review.dialogDesc}
+                {editingCard ? t.v2Review.editDialogDesc : t.v2Review.dialogDesc}
               </p>
             </div>
             <button
@@ -768,7 +994,36 @@ export default function ReviewPage() {
             </button>
           </div>
 
-          <div className="mt-4 space-y-3.5">
+          <div className="mt-3 flex justify-end">
+            <div className="inline-flex rounded-[5px] border border-border-subtle bg-canvas p-0.5">
+              <button
+                type="button"
+                onClick={() => setPreviewMode(false)}
+                className={cn(
+                  'rounded-[4px] px-2.5 py-1 text-[11px] font-medium transition-colors',
+                  !previewMode
+                    ? 'bg-accent-solid text-white'
+                    : 'text-ink-secondary hover:text-ink'
+                )}
+              >
+                {t.v2Review.editToggle}
+              </button>
+              <button
+                type="button"
+                onClick={() => setPreviewMode(true)}
+                className={cn(
+                  'rounded-[4px] px-2.5 py-1 text-[11px] font-medium transition-colors',
+                  previewMode
+                    ? 'bg-accent-solid text-white'
+                    : 'text-ink-secondary hover:text-ink'
+                )}
+              >
+                {t.v2Review.previewToggle}
+              </button>
+            </div>
+          </div>
+
+          <div className="mt-3 space-y-3.5">
             <div>
               <label
                 htmlFor="new-card-collection"
@@ -815,15 +1070,21 @@ export default function ReviewPage() {
               >
                 {t.v2Review.fieldFront}
               </label>
-              <textarea
-                id="new-card-front"
-                rows={3}
-                value={newFront}
-                onChange={(e) => setNewFront(e.target.value)}
-                placeholder={t.v2Review.fieldFrontPlaceholder}
-                required
-                className="w-full rounded-[6px] border border-border-strong bg-canvas px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-accent-solid focus:outline-none"
-              />
+              {previewMode ? (
+                <div className="min-h-[84px] rounded-[6px] border border-border-subtle bg-canvas px-3 py-2 text-sm text-ink">
+                  <RichText text={newFront || '—'} />
+                </div>
+              ) : (
+                <textarea
+                  id="new-card-front"
+                  rows={3}
+                  value={newFront}
+                  onChange={(e) => setNewFront(e.target.value)}
+                  placeholder={t.v2Review.fieldFrontPlaceholder}
+                  required
+                  className="w-full rounded-[6px] border border-border-strong bg-canvas px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-accent-solid focus:outline-none"
+                />
+              )}
             </div>
 
             <div>
@@ -833,15 +1094,21 @@ export default function ReviewPage() {
               >
                 {t.v2Review.fieldBack}
               </label>
-              <textarea
-                id="new-card-back"
-                rows={3}
-                value={newBack}
-                onChange={(e) => setNewBack(e.target.value)}
-                placeholder={t.v2Review.fieldBackPlaceholder}
-                required
-                className="w-full rounded-[6px] border border-border-strong bg-canvas px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-accent-solid focus:outline-none"
-              />
+              {previewMode ? (
+                <div className="min-h-[84px] rounded-[6px] border border-border-subtle bg-canvas px-3 py-2 text-sm text-ink">
+                  <RichText text={newBack || '—'} />
+                </div>
+              ) : (
+                <textarea
+                  id="new-card-back"
+                  rows={3}
+                  value={newBack}
+                  onChange={(e) => setNewBack(e.target.value)}
+                  placeholder={t.v2Review.fieldBackPlaceholder}
+                  required
+                  className="w-full rounded-[6px] border border-border-strong bg-canvas px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-accent-solid focus:outline-none"
+                />
+              )}
             </div>
 
             {formError && (
@@ -862,10 +1129,255 @@ export default function ReviewPage() {
               disabled={savingCard}
               className="min-h-9 rounded-[6px] bg-accent-solid px-4 py-1.5 text-sm font-medium text-white transition-colors hover:bg-accent-solid-hover disabled:opacity-50"
             >
-              {savingCard ? t.v2Review.saving : t.v2Review.saveCard}
+              {savingCard
+                ? t.v2Review.saving
+                : editingCard
+                  ? t.v2Review.saveChanges
+                  : t.v2Review.saveCard}
             </button>
           </div>
         </form>
+      </dialog>
+
+      {/* Generate Flashcards Native Dialog */}
+      <dialog
+        ref={genDialogRef}
+        onClose={() => {
+          setGenDialogOpen(false);
+          setGenError('');
+          if (searchParams.get('generate')) {
+            const nextParams = new URLSearchParams(searchParams);
+            nextParams.delete('generate');
+            setSearchParams(nextParams, { replace: true });
+          }
+        }}
+        aria-labelledby="gen-cards-dialog-title"
+        className="w-full max-w-2xl rounded-[10px] border border-border-subtle bg-surface p-0 text-ink shadow-xl backdrop:bg-black/40"
+      >
+        <div className="flex max-h-[85vh] flex-col p-5 sm:p-6">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h2
+                id="gen-cards-dialog-title"
+                className="flex items-center gap-2 text-lg font-semibold text-ink"
+              >
+                <Sparkles
+                  className="h-4 w-4 text-accent-text"
+                  aria-hidden="true"
+                />
+                <span>{t.v2Review.generateDialogTitle}</span>
+              </h2>
+              <p className="mt-0.5 text-xs text-ink-secondary">
+                {genDrafts.length > 0
+                  ? t.v2Review.generateDraftsHint
+                  : t.v2Review.generateDialogDesc}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={closeGenerateDialog}
+              aria-label={t.v2Review.cancel}
+              className="rounded-[5px] p-1 text-ink-muted hover:bg-subtle hover:text-ink"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+
+          {genDrafts.length === 0 ? (
+            <div className="mt-4 space-y-4">
+              <div>
+                <label
+                  htmlFor="gen-card-collection"
+                  className="mb-1 block text-xs font-medium text-ink-secondary"
+                >
+                  {t.v2Review.fieldCollection}
+                </label>
+                <select
+                  id="gen-card-collection"
+                  value={genCollectionId}
+                  onChange={(e) => setGenCollectionId(e.target.value)}
+                  className="min-h-10 w-full rounded-[6px] border border-border-strong bg-canvas px-3 py-2 text-sm text-ink focus:border-accent-solid focus:outline-none"
+                >
+                  {collections.map((col) => (
+                    <option key={col.id} value={col.id}>
+                      {col.title}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <span className="mb-1.5 block text-xs font-medium text-ink-secondary">
+                  {t.v2Review.generateCountLabel}
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  {[5, 8, 12].map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      onClick={() => setGenCount(n)}
+                      className={cn(
+                        'min-h-9 min-w-14 rounded-[6px] border px-3 py-1.5 font-mono text-sm font-medium transition-colors',
+                        genCount === n
+                          ? 'border-accent-solid bg-accent-soft text-accent-text'
+                          : 'border-border-subtle bg-canvas text-ink-secondary hover:border-border-strong hover:text-ink'
+                      )}
+                    >
+                      {n}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="gen-card-focus"
+                  className="mb-1 block text-xs font-medium text-ink-secondary"
+                >
+                  {t.v2Review.generateFocusLabel}
+                </label>
+                <input
+                  id="gen-card-focus"
+                  type="text"
+                  value={genFocus}
+                  onChange={(e) => setGenFocus(e.target.value)}
+                  placeholder={t.v2Review.generateFocusPlaceholder}
+                  className="min-h-10 w-full rounded-[6px] border border-border-strong bg-canvas px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-accent-solid focus:outline-none"
+                />
+              </div>
+
+              {(!aiConfig?.aiConfigured ||
+                collections.find((c) => c.id === genCollectionId)?.isDemo) && (
+                <p className="rounded-[6px] border border-partial-border bg-partial-bg px-3 py-2 text-xs text-partial">
+                  {t.v2Review.generateOfflineNote}
+                </p>
+              )}
+
+              {genError && (
+                <p className="text-xs font-medium text-incorrect">{genError}</p>
+              )}
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={closeGenerateDialog}
+                  className="min-h-9 rounded-[6px] border border-border-strong bg-surface px-3.5 py-1.5 text-sm font-medium text-ink hover:bg-subtle"
+                >
+                  {t.v2Review.cancel}
+                </button>
+                <button
+                  type="button"
+                  disabled={genLoading || !genCollectionId}
+                  onClick={() => void handleGenerateDrafts()}
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-[6px] bg-accent-solid px-4 py-1.5 text-sm font-medium text-white hover:bg-accent-solid-hover disabled:opacity-50"
+                >
+                  {genLoading ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                      <span>{t.v2Review.generatingCards}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="h-4 w-4" aria-hidden="true" />
+                      <span>{t.v2Review.generateStartButton}</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="mt-4 min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
+                {genDrafts.map((draft, idx) => (
+                  <div
+                    key={draft.id}
+                    className="space-y-2 rounded-[8px] border border-border-subtle bg-canvas p-3.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <input
+                        type="text"
+                        value={draft.topic}
+                        onChange={(e) =>
+                          updateDraftField(draft.id, 'topic', e.target.value)
+                        }
+                        aria-label={`${t.v2Review.fieldTopic} ${idx + 1}`}
+                        placeholder={t.v2Review.fieldTopicPlaceholder}
+                        className="min-h-8 flex-1 rounded-[5px] border border-border-subtle bg-surface px-2.5 py-1 text-xs font-medium text-ink focus:border-accent-solid focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => removeDraft(draft.id)}
+                        title={t.v2Review.removeDraftAria}
+                        aria-label={t.v2Review.removeDraftAria}
+                        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[5px] text-ink-muted hover:bg-incorrect-bg hover:text-incorrect"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                    <textarea
+                      rows={2}
+                      value={draft.front}
+                      onChange={(e) =>
+                        updateDraftField(draft.id, 'front', e.target.value)
+                      }
+                      aria-label={`${t.v2Review.fieldFront} ${idx + 1}`}
+                      placeholder={t.v2Review.fieldFrontPlaceholder}
+                      className="w-full rounded-[5px] border border-border-subtle bg-surface px-2.5 py-1.5 text-sm text-ink focus:border-accent-solid focus:outline-none"
+                    />
+                    <textarea
+                      rows={2}
+                      value={draft.back}
+                      onChange={(e) =>
+                        updateDraftField(draft.id, 'back', e.target.value)
+                      }
+                      aria-label={`${t.v2Review.fieldBack} ${idx + 1}`}
+                      placeholder={t.v2Review.fieldBackPlaceholder}
+                      className="w-full rounded-[5px] border border-border-subtle bg-surface px-2.5 py-1.5 text-sm text-ink focus:border-accent-solid focus:outline-none"
+                    />
+                  </div>
+                ))}
+              </div>
+
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle pt-4">
+                <button
+                  type="button"
+                  onClick={() => setGenDrafts([])}
+                  disabled={genSaving}
+                  className="min-h-9 rounded-[6px] border border-border-strong bg-surface px-3 py-1.5 text-xs font-medium text-ink hover:bg-subtle disabled:opacity-50"
+                >
+                  {t.v2Review.generateAgain}
+                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={closeGenerateDialog}
+                    className="min-h-9 rounded-[6px] border border-border-strong bg-surface px-3.5 py-1.5 text-sm font-medium text-ink hover:bg-subtle"
+                  >
+                    {t.v2Review.cancel}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={
+                      genSaving ||
+                      genDrafts.filter((d) => d.front.trim() && d.back.trim())
+                        .length === 0
+                    }
+                    onClick={() => void handleSaveDrafts()}
+                    className="min-h-9 rounded-[6px] bg-accent-solid px-4 py-1.5 text-sm font-medium text-white hover:bg-accent-solid-hover disabled:opacity-50"
+                  >
+                    {genSaving
+                      ? t.v2Review.saving
+                      : interpolate(t.v2Review.generateSaveAll, {
+                          count: genDrafts.filter(
+                            (d) => d.front.trim() && d.back.trim()
+                          ).length,
+                        })}
+                  </button>
+                </div>
+              </div>
+            </>
+          )}
+        </div>
       </dialog>
     </div>
   );

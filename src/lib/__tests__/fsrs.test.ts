@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { createDemoGeneratedFlashcards } from '@/lib/demo/mastery-demo';
 import {
   createDemoCollection,
   createDemoQuizSession,
@@ -109,5 +110,31 @@ describe('FSRS spaced repetition engine', () => {
       const original = created.find((o) => o.sourceQuestionId === c.sourceQuestionId);
       expect(c.id).toBe(original?.id);
     }
+  });
+
+  it('generates offline flashcards for document and topic-only collections respecting count', () => {
+    const docCol = createDemoCollection();
+    const docCards = createDemoGeneratedFlashcards(docCol, 4, 'en');
+    expect(docCards.length).toBeGreaterThan(0);
+    expect(docCards.length).toBeLessThanOrEqual(4);
+    for (const card of docCards) {
+      expect(card.collectionId).toBe(docCol.id);
+      expect(card.front.length).toBeGreaterThan(0);
+      expect(card.back.length).toBeGreaterThan(0);
+      expect(card.state).toBe('new');
+    }
+
+    const topicCol = {
+      id: 'topic-only-1',
+      title: 'Linear Algebra',
+      studyPrompt: 'Eigenvalues and eigenvectors',
+      createdAt: baseTime.toISOString(),
+      updatedAt: baseTime.toISOString(),
+      documents: [],
+      topics: ['Eigenvalues', 'Determinants', 'Rank'],
+    };
+    const topicCards = createDemoGeneratedFlashcards(topicCol, 2, 'de');
+    expect(topicCards).toHaveLength(2);
+    expect(topicCards[0].collectionId).toBe('topic-only-1');
   });
 });

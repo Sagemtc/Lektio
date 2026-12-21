@@ -14,6 +14,7 @@ import {
   Plus,
   RotateCcw,
   Save,
+  Sparkles,
   Target,
   Zap,
 } from 'lucide-react';
@@ -418,6 +419,13 @@ export default function CollectionHubPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
+              <Link
+                to={`/review?collectionId=${encodeURIComponent(collection.id)}&generate=1`}
+                className="inline-flex items-center gap-1.5 rounded-[6px] border border-accent-border bg-accent-soft px-3 py-2 text-xs font-medium text-accent-text transition-colors hover:bg-accent-soft-hover"
+              >
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{t.v2Review.generateCards}</span>
+              </Link>
               <Link
                 to={`/review?collectionId=${encodeURIComponent(collection.id)}`}
                 className="inline-flex items-center gap-1.5 rounded-[6px] border border-border-subtle bg-surface px-3.5 py-2 text-sm font-medium text-ink transition-colors hover:border-border-strong"

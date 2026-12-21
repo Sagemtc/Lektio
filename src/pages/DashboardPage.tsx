@@ -41,7 +41,7 @@ import {
   computeGlobalStudyMetrics,
 } from '@/lib/study/readiness';
 import type { DashboardStats } from '@/lib/storage/repository';
-import { storageRepo } from '@/lib/storage/tauri-sqlite';
+import { DATA_CHANGE_EVENT, storageRepo } from '@/lib/storage/tauri-sqlite';
 import { GITHUB_ISSUES_URL, openExternalUrl } from '@/lib/tauri/commands';
 import { formatDuration } from '@/lib/utils';
 
@@ -59,6 +59,16 @@ export default function DashboardPage() {
   const [deleteTarget, setDeleteTarget] = useState<LearningCollection | null>(
     null
   );
+  const [deleteQuizTarget, setDeleteQuizTarget] = useState<QuizSession | null>(
+    null
+  );
+
+  const handleDeleteQuiz = async () => {
+    if (!deleteQuizTarget) return;
+    await storageRepo.deleteQuiz(deleteQuizTarget.id);
+    setDeleteQuizTarget(null);
+    await loadData();
+  };
 
   const loadData = useCallback(async () => {
     try {
@@ -85,27 +95,33 @@ export default function DashboardPage() {
 
   useEffect(() => {
     let active = true;
-    Promise.all([
-      storageRepo.listCollections(),
-      storageRepo.listQuizzes(),
-      storageRepo.getDashboardStats(),
-      storageRepo.listReviewCards(),
-    ])
-      .then(([cols, qzs, st, cards]) => {
-        if (!active) return;
-        setCollections(cols);
-        setQuizzes(qzs);
-        setStats(st);
-        setReviewCards(cards);
-      })
-      .catch(() => {
-        // Keep current state if reload fails transiently.
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+    const fetchDashboard = () => {
+      Promise.all([
+        storageRepo.listCollections(),
+        storageRepo.listQuizzes(),
+        storageRepo.getDashboardStats(),
+        storageRepo.listReviewCards(),
+      ])
+        .then(([cols, qzs, st, cards]) => {
+          if (!active) return;
+          setCollections(cols);
+          setQuizzes(qzs);
+          setStats(st);
+          setReviewCards(cards);
+        })
+        .catch(() => {
+          // Keep current state if reload fails transiently.
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+    };
+
+    fetchDashboard();
+    window.addEventListener(DATA_CHANGE_EVENT, fetchDashboard);
     return () => {
       active = false;
+      window.removeEventListener(DATA_CHANGE_EVENT, fetchDashboard);
     };
   }, [location.key]);
 
@@ -793,7 +809,7 @@ export default function DashboardPage() {
                       return (
                         <div
                           key={quiz.id}
-                          className="flex flex-col justify-between gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:px-5"
+                          className="group flex flex-col justify-between gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:px-5"
                         >
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-2">
@@ -854,6 +870,16 @@ export default function DashboardPage() {
                               </span>
                               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                             </Link>
+
+                            <button
+                              type="button"
+                              onClick={() => setDeleteQuizTarget(quiz)}
+                              title={t.v2Review.deleteTestAria}
+                              aria-label={`${t.v2Review.deleteTestAria}: ${quiz.title}`}
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-[5px] text-ink-muted opacity-0 transition-all hover:bg-incorrect-bg hover:text-incorrect focus:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100"
+                            >
+                              <Trash2 className="h-4 w-4" aria-hidden="true" />
+                            </button>
                           </div>
                         </div>
                       );
@@ -880,6 +906,22 @@ export default function DashboardPage() {
         cancelLabel={t.common.cancel}
         onConfirm={() => void handleDeleteCollection()}
         onCancel={() => setDeleteTarget(null)}
+      />
+
+      <ConfirmDialog
+        open={Boolean(deleteQuizTarget)}
+        title={t.v2Review.deleteTestDialogTitle}
+        description={
+          deleteQuizTarget
+            ? interpolate(t.v2Review.deleteTestDialogDesc, {
+                title: deleteQuizTarget.title,
+              })
+            : ''
+        }
+        confirmLabel={t.v2Review.deleteTestConfirm}
+        cancelLabel={t.common.cancel}
+        onConfirm={() => void handleDeleteQuiz()}
+        onCancel={() => setDeleteQuizTarget(null)}
       />
 
       <SiteFooter />

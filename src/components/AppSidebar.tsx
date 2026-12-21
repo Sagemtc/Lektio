@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useLocation } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import {
   BookOpen,
   Check,
@@ -12,13 +12,16 @@ import {
   Settings,
   Shield,
   Sun,
+  Trash2,
 } from 'lucide-react';
+import { interpolate } from '@/lib/i18n';
 import type { Locale } from '@/lib/i18n/types';
 import type { QuizSession } from '@/lib/schemas/quiz';
 import { DATA_CHANGE_EVENT, storageRepo } from '@/lib/storage/tauri-sqlite';
 import type { ThemePreference } from '@/lib/theme/theme';
 import { cn } from '@/lib/utils';
 import { AiAccountDialog } from './AiAccountDialog';
+import { ConfirmDialog } from './ConfirmDialog';
 import {
   useAiAccount,
   useAppUpdater,
@@ -173,6 +176,7 @@ function ThemeMenuButton({ openUp = false }: { openUp?: boolean }) {
 
 export function AppSidebar() {
   const { pathname } = useLocation();
+  const navigate = useNavigate();
   const { locale, setLocale, t } = useI18n();
   const {
     aiConfig,
@@ -186,6 +190,23 @@ export function AppSidebar() {
   const updater = useAppUpdater();
   const [savedQuizzes, setSavedQuizzes] = useState<QuizSession[]>([]);
   const [dueCount, setDueCount] = useState(0);
+  const [deleteQuizTarget, setDeleteQuizTarget] = useState<QuizSession | null>(
+    null
+  );
+
+  const handleDeleteQuiz = async () => {
+    if (!deleteQuizTarget) return;
+    const targetId = deleteQuizTarget.id;
+    await storageRepo.deleteQuiz(targetId);
+    setSavedQuizzes((prev) => prev.filter((q) => q.id !== targetId));
+    setDeleteQuizTarget(null);
+    if (
+      pathname === `/quiz/${targetId}` ||
+      pathname === `/quiz/${targetId}/results`
+    ) {
+      navigate('/');
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -346,12 +367,12 @@ export function AppSidebar() {
                     : t.dashboard.practiceMode;
 
                 return (
-                  <li key={quiz.id}>
+                  <li key={quiz.id} className="group relative">
                     <Link
                       to={targetTo}
                       title={quiz.title}
                       className={cn(
-                        'block rounded-[6px] px-2 py-1.5 transition-colors',
+                        'block rounded-[6px] px-2 py-1.5 pr-8 transition-colors',
                         isActive
                           ? 'bg-accent-soft text-accent-text'
                           : 'text-ink-secondary hover:bg-canvas hover:text-ink'
@@ -366,6 +387,18 @@ export function AppSidebar() {
                           : `${t.dashboard.inProgressLabel} · ${answered}/${quiz.questions.length}`}
                       </span>
                     </Link>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setDeleteQuizTarget(quiz);
+                      }}
+                      title={t.v2Review.deleteTestAria}
+                      aria-label={`${t.v2Review.deleteTestAria}: ${quiz.title}`}
+                      className="absolute right-1.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-[4px] text-ink-muted opacity-0 transition-all hover:bg-incorrect-bg hover:text-incorrect focus:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
                   </li>
                 );
               })}
@@ -492,6 +525,22 @@ export function AppSidebar() {
         onUpdated={(next) => {
           setAiConfig(next);
         }}
+      />
+
+      <ConfirmDialog
+        open={Boolean(deleteQuizTarget)}
+        title={t.v2Review.deleteTestDialogTitle}
+        description={
+          deleteQuizTarget
+            ? interpolate(t.v2Review.deleteTestDialogDesc, {
+                title: deleteQuizTarget.title,
+              })
+            : ''
+        }
+        confirmLabel={t.v2Review.deleteTestConfirm}
+        cancelLabel={t.common.cancel}
+        onConfirm={() => void handleDeleteQuiz()}
+        onCancel={() => setDeleteQuizTarget(null)}
       />
     </>
   );

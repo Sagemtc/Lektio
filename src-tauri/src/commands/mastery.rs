@@ -5,8 +5,8 @@ use crate::ai::models::normalize_gemini_model;
 use crate::documents::chunker::build_context_for_gemini;
 use crate::error::{AppError, AppResult};
 use crate::models::mastery::{
-    FeynmanCheckRequest, FeynmanCheckResponse, GenerateStudyGuideRequest, StudyGuide,
-    TutorChatRequest, TutorChatResponse,
+    CardState, FeynmanCheckRequest, FeynmanCheckResponse, GenerateFlashcardsRequest,
+    GenerateStudyGuideRequest, ReviewCard, StudyGuide, TutorChatRequest, TutorChatResponse,
 };
 use crate::models::quiz::GeneratedBy;
 use crate::AppState;
@@ -141,4 +141,97 @@ pub async fn evaluate_feynman_explanation(
         .await?;
     result.clarity_score = result.clarity_score.min(100);
     Ok(result)
+}
+
+#[tauri::command]
+pub async fn generate_flashcards(
+    state: State<'_, AppState>,
+    request: GenerateFlashcardsRequest,
+) -> AppResult<Vec<ReviewCard>> {
+    if request.collection_id.trim().is_empty()
+        || request.collection_title.trim().is_empty()
+        || request.card_count < 1
+        || request.card_count > 20
+    {
+        return Err(AppError::Validation(
+            "Invalid flashcard generation request.".to_string(),
+        ));
+    }
+
+    let api_key = state
+        .secrets
+        .get_api_key()?
+        .ok_or(AppError::AiAuthRequired)?;
+    let stored_model = state.db.get_setting(SETTING_MODEL_KEY)?;
+    let model = normalize_gemini_model(stored_model.as_deref());
+
+    let selected_doc_ids: Vec<String> = request.documents.iter().map(|d| d.id.clone()).collect();
+    let context = if !request.documents.is_empty() {
+        build_context_for_gemini(
+            &request.documents,
+            &selected_doc_ids,
+            &request.focus_topics,
+            None,
+            36_000,
+        )
+    } else {
+        String::new()
+    };
+
+    let has_prompt = request
+        .study_prompt
+        .as_deref()
+        .map(str::trim)
+        .is_some_and(|s| s.len() >= 3);
+    if context.trim().is_empty() && !has_prompt {
+        return Err(AppError::Validation(
+            "Provide readable study documents or a study topic description first.".to_string(),
+        ));
+    }
+
+    let (generated, _used_model) = state
+        .gemini
+        .generate_flashcards(&request, &context, &api_key, &model)
+        .await?;
+
+    let now = Utc::now().to_rfc3339();
+    let cards: Vec<ReviewCard> = generated
+        .cards
+        .into_iter()
+        .filter(|item| !item.front.trim().is_empty() && !item.back.trim().is_empty())
+        .take(request.card_count as usize)
+        .map(|item| ReviewCard {
+            id: Uuid::new_v4().to_string(),
+            collection_id: request.collection_id.clone(),
+            topic: {
+                let t = item.topic.trim();
+                if t.is_empty() {
+                    "General".to_string()
+                } else {
+                    t.to_string()
+                }
+            },
+            front: item.front.trim().to_string(),
+            back: item.back.trim().to_string(),
+            source: item.source,
+            source_question_id: None,
+            stability: 1.0,
+            difficulty: 5.0,
+            reps: 0,
+            lapses: 0,
+            state: CardState::New,
+            due_at: now.clone(),
+            last_reviewed_at: None,
+            created_at: now.clone(),
+            updated_at: now.clone(),
+        })
+        .collect();
+
+    if cards.is_empty() {
+        return Err(AppError::AiRequest(
+            "Could not generate valid flashcards from the provided material.".to_string(),
+        ));
+    }
+
+    Ok(cards)
 }

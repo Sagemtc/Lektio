@@ -8,6 +8,7 @@ import type { LearningCollection, ProcessedDocument } from '@/lib/schemas/docume
 import type {
   FeynmanCheckRequest,
   FeynmanCheckResponse,
+  GenerateFlashcardsRequest,
   GenerateStudyGuideRequest,
   ReviewCard,
   StudyGuide,
@@ -232,6 +233,17 @@ export async function evaluateFeynmanExplanation(
   return callCommand<FeynmanCheckResponse>('evaluate_feynman_explanation', {
     request,
   });
+}
+
+export async function generateFlashcards(
+  request: GenerateFlashcardsRequest
+): Promise<ReviewCard[]> {
+  if (!isTauriRuntime()) {
+    throw new Error(
+      'AI flashcard generation is unavailable in browser preview mode.'
+    );
+  }
+  return callCommand<ReviewCard[]>('generate_flashcards', { request });
 }
 
 export async function dbListCollections(): Promise<LearningCollection[]> {

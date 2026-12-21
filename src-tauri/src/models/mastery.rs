@@ -180,3 +180,44 @@ fn default_en() -> String {
 fn default_auto() -> String {
     "auto".to_string()
 }
+
+fn default_card_count() -> u32 {
+    8
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GenerateFlashcardsRequest {
+    pub collection_id: String,
+    pub collection_title: String,
+    #[serde(default)]
+    pub documents: Vec<ProcessedDocument>,
+    #[serde(default)]
+    pub study_prompt: Option<String>,
+    #[serde(default)]
+    pub teacher_notes: Option<String>,
+    #[serde(default)]
+    pub focus_topics: Vec<String>,
+    #[serde(default = "default_card_count")]
+    pub card_count: u32,
+    #[serde(default = "default_auto")]
+    pub language: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GeneratedFlashcardItem {
+    pub topic: String,
+    pub front: String,
+    pub back: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<SourceReference>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GeminiFlashcardsResponse {
+    pub language: String,
+    #[serde(default)]
+    pub cards: Vec<GeneratedFlashcardItem>,
+}

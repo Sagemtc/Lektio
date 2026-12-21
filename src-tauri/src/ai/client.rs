@@ -5,22 +5,22 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use crate::error::{AppError, AppResult};
 use crate::models::mastery::{
-    FeynmanCheckRequest, FeynmanCheckResponse, GeminiStudyGuideResponse, GenerateStudyGuideRequest,
-    TutorChatRequest, TutorChatResponse,
+    FeynmanCheckRequest, FeynmanCheckResponse, GeminiFlashcardsResponse, GeminiStudyGuideResponse,
+    GenerateFlashcardsRequest, GenerateStudyGuideRequest, TutorChatRequest, TutorChatResponse,
 };
 use crate::models::quiz::{
     GeminiQuizResponse, GeminiShortAnswerGrading, GenerateQuizRequest, QuizQuestion,
 };
 use super::models::normalize_gemini_model;
 use super::prompts::{
-    build_feynman_check_prompt, build_quiz_generation_prompt, build_short_answer_grading_prompt,
-    build_socratic_tutor_prompt, build_study_guide_prompt, FEYNMAN_CHECK_SYSTEM_PROMPT,
-    GRADING_SYSTEM_PROMPT, IMAGE_OCR_PROMPT, SOCRATIC_TUTOR_SYSTEM_PROMPT,
-    STUDY_GUIDE_SYSTEM_PROMPT,
+    build_feynman_check_prompt, build_flashcards_prompt, build_quiz_generation_prompt,
+    build_short_answer_grading_prompt, build_socratic_tutor_prompt, build_study_guide_prompt,
+    FEYNMAN_CHECK_SYSTEM_PROMPT, GRADING_SYSTEM_PROMPT, IMAGE_OCR_PROMPT,
+    SOCRATIC_TUTOR_SYSTEM_PROMPT, STUDY_GUIDE_SYSTEM_PROMPT,
 };
 use super::schema::{
-    feynman_check_json_schema, quiz_response_json_schema, short_answer_grading_json_schema,
-    socratic_tutor_json_schema, study_guide_json_schema,
+    feynman_check_json_schema, flashcards_json_schema, quiz_response_json_schema,
+    short_answer_grading_json_schema, socratic_tutor_json_schema, study_guide_json_schema,
 };
 
 const GEMINI_BASE_URL: &str = "https://generativelanguage.googleapis.com/v1beta";
@@ -277,6 +277,38 @@ impl GeminiClient {
             .post_generate_content(&target_model, api_key, &body)
             .await?;
         parse_json_safely::<FeynmanCheckResponse>(&raw_text)
+    }
+
+    pub async fn generate_flashcards(
+        &self,
+        request: &GenerateFlashcardsRequest,
+        context_text: &str,
+        api_key: &str,
+        model: &str,
+    ) -> AppResult<(GeminiFlashcardsResponse, String)> {
+        let target_model = normalize_gemini_model(Some(model));
+        let (user_prompt, system_prompt) = build_flashcards_prompt(request, context_text);
+        let schema = flashcards_json_schema();
+
+        let body = json!({
+            "systemInstruction": {
+                "parts": [{ "text": system_prompt }]
+            },
+            "contents": [{
+                "role": "user",
+                "parts": [{ "text": user_prompt }]
+            }],
+            "generationConfig": {
+                "responseMimeType": "application/json",
+                "responseJsonSchema": schema
+            }
+        });
+
+        let raw_text = self
+            .post_generate_content(&target_model, api_key, &body)
+            .await?;
+        let parsed = parse_json_safely::<GeminiFlashcardsResponse>(&raw_text)?;
+        Ok((parsed, target_model))
     }
 
     pub async fn transcribe_image(

@@ -123,3 +123,17 @@ export const GenerateStudyGuideRequestSchema = z.object({
 export type GenerateStudyGuideRequest = z.infer<
   typeof GenerateStudyGuideRequestSchema
 >;
+
+export const GenerateFlashcardsRequestSchema = z.object({
+  collectionId: z.string(),
+  collectionTitle: z.string(),
+  documents: z.array(ProcessedDocumentSchema),
+  studyPrompt: z.string().optional(),
+  teacherNotes: z.string().optional(),
+  focusTopics: z.array(z.string()),
+  cardCount: z.number().int().min(1).max(20).default(8),
+  language: z.string().default('auto'),
+});
+export type GenerateFlashcardsRequest = z.infer<
+  typeof GenerateFlashcardsRequestSchema
+>;
