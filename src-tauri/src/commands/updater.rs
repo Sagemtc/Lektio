@@ -1,9 +1,14 @@
+use std::collections::HashSet;
 use std::time::Duration;
+use regex::Regex;
 use serde::{Deserialize, Serialize};
 use crate::error::{AppError, AppResult};
 
 const GITHUB_LATEST_RELEASE_URL: &str =
     "https://api.github.com/repos/Sagemtc/Lektio/releases/latest";
+const GITHUB_LATEST_WEB_URL: &str =
+    "https://github.com/Sagemtc/Lektio/releases/latest";
+const GITHUB_REPO_WEB_BASE: &str = "https://github.com/Sagemtc/Lektio";
 const GITHUB_RELEASES_PAGE: &str = "https://github.com/Sagemtc/Lektio/releases";
 
 const TRUSTED_DOWNLOAD_PREFIXES: &[&str] = &[
@@ -260,6 +265,140 @@ fn can_install_on_current_platform(asset: &ReleaseAsset) -> bool {
     }
 }
 
+fn extract_tag_from_release_url(url: &str) -> Option<String> {
+    let prefix = format!("{GITHUB_REPO_WEB_BASE}/releases/tag/");
+    let rest = url.trim().strip_prefix(&prefix)?;
+    let before_query = rest.split(['?', '#']).next().unwrap_or("");
+    let tag = before_query.trim_end_matches('/').trim();
+    if tag.is_empty() || tag.contains('/') || tag.contains('\\') || tag.contains("..") {
+        return None;
+    }
+    Some(tag.to_string())
+}
+
+fn parse_expanded_assets_html(html: &str, tag: &str) -> Vec<ReleaseAsset> {
+    let escaped_tag = regex::escape(tag);
+    let pattern = format!(r#"href="/Sagemtc/Lektio/releases/download/{escaped_tag}/([^"?#]+)""#);
+    let Ok(re) = Regex::new(&pattern) else {
+        return Vec::new();
+    };
+
+    let mut seen = HashSet::new();
+    let mut assets = Vec::new();
+
+    for caps in re.captures_iter(html) {
+        let Some(raw_name) = caps.get(1).map(|m| m.as_str()) else {
+            continue;
+        };
+        let Some(name) = sanitize_asset_filename(raw_name) else {
+            continue;
+        };
+        if !seen.insert(name.clone()) {
+            continue;
+        }
+        let browser_download_url =
+            format!("{GITHUB_REPO_WEB_BASE}/releases/download/{tag}/{name}");
+        assets.push(ReleaseAsset {
+            name,
+            browser_download_url,
+        });
+    }
+
+    assets
+}
+
+fn build_update_check_result(
+    current_version: String,
+    release: GitHubRelease,
+) -> UpdateCheckResult {
+    let latest_version = release
+        .tag_name
+        .trim()
+        .trim_start_matches(['v', 'V'])
+        .to_string();
+    let update_available = is_newer_version(&current_version, &release.tag_name);
+
+    let selected = if update_available {
+        select_platform_asset(&release.assets, std::env::consts::OS, std::env::consts::ARCH)
+    } else {
+        None
+    };
+
+    let can_auto_install = selected.is_some_and(can_install_on_current_platform);
+    let release_url = if release
+        .html_url
+        .starts_with(&format!("{GITHUB_REPO_WEB_BASE}/"))
+    {
+        release.html_url
+    } else {
+        GITHUB_RELEASES_PAGE.to_string()
+    };
+
+    UpdateCheckResult {
+        current_version,
+        latest_version,
+        update_available,
+        release_url,
+        release_notes: trim_release_notes(release.body.as_deref()),
+        asset_name: selected.map(|a| a.name.clone()),
+        download_url: selected
+            .filter(|a| is_trusted_download_url(&a.browser_download_url))
+            .map(|a| a.browser_download_url.clone()),
+        can_auto_install,
+        will_restart: can_auto_install,
+    }
+}
+
+async fn fetch_latest_release_via_web(
+    client: &reqwest::Client,
+    user_agent: &str,
+) -> AppResult<Option<GitHubRelease>> {
+    let resp = client
+        .get(GITHUB_LATEST_WEB_URL)
+        .header("User-Agent", user_agent)
+        .send()
+        .await
+        .map_err(|e| AppError::Update(format!("Could not reach GitHub releases page: {e}")))?;
+
+    if resp.status() == reqwest::StatusCode::NOT_FOUND {
+        return Ok(None);
+    }
+
+    if !resp.status().is_success() {
+        return Err(AppError::Update(format!(
+            "GitHub web fallback failed (HTTP {}).",
+            resp.status().as_u16()
+        )));
+    }
+
+    let final_url = resp.url().as_str().to_string();
+    let Some(tag_name) = extract_tag_from_release_url(&final_url) else {
+        return Ok(None);
+    };
+
+    let expanded_url = format!("{GITHUB_REPO_WEB_BASE}/releases/expanded_assets/{tag_name}");
+    let assets_resp = client
+        .get(&expanded_url)
+        .header("User-Agent", user_agent)
+        .send()
+        .await
+        .map_err(|e| AppError::Update(format!("Failed to fetch release assets list: {e}")))?;
+
+    let assets = if assets_resp.status().is_success() {
+        let html = assets_resp.text().await.unwrap_or_default();
+        parse_expanded_assets_html(&html, &tag_name)
+    } else {
+        Vec::new()
+    };
+
+    Ok(Some(GitHubRelease {
+        html_url: format!("{GITHUB_REPO_WEB_BASE}/releases/tag/{tag_name}"),
+        tag_name,
+        body: None,
+        assets,
+    }))
+}
+
 #[tauri::command]
 pub fn get_app_version() -> String {
     env!("CARGO_PKG_VERSION").to_string()
@@ -276,16 +415,49 @@ pub async fn check_for_updates() -> AppResult<UpdateCheckResult> {
         .build()
         .map_err(|e| AppError::Update(format!("Failed to initialize HTTP client: {e}")))?;
 
-    let resp = client
+    let api_error_msg: Option<String> = match client
         .get(GITHUB_LATEST_RELEASE_URL)
         .header("User-Agent", &user_agent)
         .header("Accept", "application/vnd.github+json")
         .send()
         .await
-        .map_err(|e| AppError::Update(format!("Could not reach update server: {e}")))?;
+    {
+        Ok(resp) if resp.status() == reqwest::StatusCode::NOT_FOUND => {
+            return Ok(UpdateCheckResult {
+                current_version: current_version.clone(),
+                latest_version: current_version,
+                update_available: false,
+                release_url: GITHUB_RELEASES_PAGE.to_string(),
+                release_notes: None,
+                asset_name: None,
+                download_url: None,
+                can_auto_install: false,
+                will_restart: false,
+            });
+        }
+        Ok(resp) if resp.status().is_success() => {
+            match resp.json::<GitHubRelease>().await {
+                Ok(release) => return Ok(build_update_check_result(current_version, release)),
+                Err(e) => Some(format!("Invalid release metadata: {e}")),
+            }
+        }
+        Ok(resp) => {
+            let code = resp.status().as_u16();
+            if code == 403 || code == 429 {
+                Some(format!(
+                    "Update check failed (HTTP {code} — GitHub API rate limit reached)."
+                ))
+            } else {
+                Some(format!("Update check failed (HTTP {code})."))
+            }
+        }
+        Err(e) => Some(format!("Could not reach update server: {e}")),
+    };
 
-    if resp.status() == reqwest::StatusCode::NOT_FOUND {
-        return Ok(UpdateCheckResult {
+    // Fallback to github.com web endpoints to avoid unauthenticated api.github.com 403 rate limits.
+    match fetch_latest_release_via_web(&client, &user_agent).await {
+        Ok(Some(release)) => Ok(build_update_check_result(current_version, release)),
+        Ok(None) => Ok(UpdateCheckResult {
             current_version: current_version.clone(),
             latest_version: current_version,
             update_available: false,
@@ -295,54 +467,11 @@ pub async fn check_for_updates() -> AppResult<UpdateCheckResult> {
             download_url: None,
             can_auto_install: false,
             will_restart: false,
-        });
+        }),
+        Err(web_err) => Err(AppError::Update(
+            api_error_msg.unwrap_or_else(|| web_err.to_string()),
+        )),
     }
-
-    if !resp.status().is_success() {
-        return Err(AppError::Update(format!(
-            "Update check failed (HTTP {}).",
-            resp.status().as_u16()
-        )));
-    }
-
-    let release: GitHubRelease = resp
-        .json()
-        .await
-        .map_err(|e| AppError::Update(format!("Invalid release metadata: {e}")))?;
-
-    let latest_version = release
-        .tag_name
-        .trim()
-        .trim_start_matches(['v', 'V'])
-        .to_string();
-    let update_available = is_newer_version(&current_version, &release.tag_name);
-
-    let selected = if update_available {
-        select_platform_asset(&release.assets, std::env::consts::OS, std::env::consts::ARCH)
-    } else {
-        None
-    };
-
-    let can_auto_install = selected.is_some_and(can_install_on_current_platform);
-    let release_url = if release.html_url.starts_with("https://github.com/Sagemtc/Lektio/") {
-        release.html_url
-    } else {
-        GITHUB_RELEASES_PAGE.to_string()
-    };
-
-    Ok(UpdateCheckResult {
-        current_version,
-        latest_version,
-        update_available,
-        release_url,
-        release_notes: trim_release_notes(release.body.as_deref()),
-        asset_name: selected.map(|a| a.name.clone()),
-        download_url: selected
-            .filter(|a| is_trusted_download_url(&a.browser_download_url))
-            .map(|a| a.browser_download_url.clone()),
-        can_auto_install,
-        will_restart: can_auto_install,
-    })
 }
 
 #[tauri::command]
@@ -579,5 +708,54 @@ mod tests {
             strip_appimage_mount_paths("/tmp/.mount_only/usr/lib", None),
             ""
         );
+    }
+
+    #[test]
+    fn extracts_tag_from_github_release_urls() {
+        assert_eq!(
+            extract_tag_from_release_url("https://github.com/Sagemtc/Lektio/releases/tag/v2.0.1")
+                .as_deref(),
+            Some("v2.0.1")
+        );
+        assert_eq!(
+            extract_tag_from_release_url(
+                "https://github.com/Sagemtc/Lektio/releases/tag/v2.0.1/?ref=test"
+            )
+            .as_deref(),
+            Some("v2.0.1")
+        );
+        assert!(extract_tag_from_release_url("https://github.com/Sagemtc/Lektio/releases").is_none());
+        assert!(
+            extract_tag_from_release_url("https://evil.example.com/Sagemtc/Lektio/releases/tag/v2.0.1")
+                .is_none()
+        );
+        assert!(
+            extract_tag_from_release_url("https://github.com/Sagemtc/Lektio/releases/tag/../v2.0.1")
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn parses_expanded_assets_html_safely() {
+        let html = r#"
+            <ul>
+              <li><a href="/Sagemtc/Lektio/releases/download/v2.0.1/Lektio_2.0.1_amd64.AppImage">AppImage</a></li>
+              <li><a href="/Sagemtc/Lektio/releases/download/v2.0.1/Lektio_2.0.1_amd64.AppImage">Duplicate</a></li>
+              <li><a href="/Sagemtc/Lektio/releases/download/v2.0.1/Lektio_2.0.1_x64-setup.exe">EXE</a></li>
+              <li><a href="/Sagemtc/Lektio/releases/download/v2.0.1/Lektio_2.0.1_x64_en-US.msi">MSI</a></li>
+              <li><a href="/Sagemtc/Lektio/releases/download/v1.0.0/Lektio_1.0.0_amd64.AppImage">Old Tag</a></li>
+              <li><a href="/Sagemtc/Lektio/releases/download/v2.0.1/../evil.AppImage">Traversal</a></li>
+            </ul>
+        "#;
+
+        let assets = parse_expanded_assets_html(html, "v2.0.1");
+        assert_eq!(assets.len(), 3);
+        assert_eq!(assets[0].name, "Lektio_2.0.1_amd64.AppImage");
+        assert_eq!(
+            assets[0].browser_download_url,
+            "https://github.com/Sagemtc/Lektio/releases/download/v2.0.1/Lektio_2.0.1_amd64.AppImage"
+        );
+        assert_eq!(assets[1].name, "Lektio_2.0.1_x64-setup.exe");
+        assert_eq!(assets[2].name, "Lektio_2.0.1_x64_en-US.msi");
     }
 }
