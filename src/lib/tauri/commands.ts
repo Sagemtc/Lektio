@@ -365,14 +365,14 @@ export async function dbClearAllData(): Promise<void> {
 }
 
 export async function getAppVersion(): Promise<string> {
-  if (!isTauriRuntime()) return '2.0.2';
+  if (!isTauriRuntime()) return '2.1.0';
   return callCommand<string>('get_app_version');
 }
 
 export async function checkForUpdates(): Promise<UpdateCheckResult> {
   if (!isTauriRuntime()) {
     return {
-      currentVersion: '2.0.2',
+      currentVersion: '2.1.0',
       latestVersion: '2.0.0-preview',
       updateAvailable: false,
       releaseUrl: GITHUB_RELEASES_URL,
