@@ -38,6 +38,21 @@ fn trim_non_empty(items: &[String]) -> Vec<String> {
         .collect()
 }
 
+fn match_option_exact_or_unique<'a>(options: &'a [String], answer: &str) -> Option<&'a String> {
+    let trimmed = answer.trim();
+    if let Some(exact) = options.iter().find(|o| o.as_str() == trimmed) {
+        return Some(exact);
+    }
+    let lower = trimmed.to_lowercase();
+    let mut matches = options.iter().filter(|o| o.to_lowercase() == lower);
+    let first = matches.next()?;
+    if matches.next().is_some() {
+        None
+    } else {
+        Some(first)
+    }
+}
+
 pub fn validate_and_normalize_questions(raw_questions: Vec<GeminiQuestion>) -> Vec<QuizQuestion> {
     static BLANK_CURLY_RE: OnceLock<Regex> = OnceLock::new();
     static BLANK_BRACKET_RE: OnceLock<Regex> = OnceLock::new();
@@ -75,8 +90,7 @@ pub fn validate_and_normalize_questions(raw_questions: Vec<GeminiQuestion>) -> V
                 if options.len() < 2 || correct_answer.is_empty() {
                     continue;
                 }
-                let expected_lower = correct_answer[0].to_lowercase();
-                let Some(matched) = options.iter().find(|o| o.to_lowercase() == expected_lower)
+                let Some(matched) = match_option_exact_or_unique(&options, &correct_answer[0])
                 else {
                     continue;
                 };
@@ -109,8 +123,7 @@ pub fn validate_and_normalize_questions(raw_questions: Vec<GeminiQuestion>) -> V
                 let mut seen = HashSet::new();
                 let mut matched = Vec::new();
                 for ans in &correct_answer {
-                    let ans_lower = ans.to_lowercase();
-                    if let Some(opt) = options.iter().find(|o| o.to_lowercase() == ans_lower) {
+                    if let Some(opt) = match_option_exact_or_unique(&options, ans) {
                         if seen.insert(opt.clone()) {
                             matched.push(opt.clone());
                         }
@@ -151,10 +164,7 @@ pub fn validate_and_normalize_questions(raw_questions: Vec<GeminiQuestion>) -> V
                     vec!["True".to_string(), "False".to_string()]
                 };
                 let first_ans = &correct_answer[0];
-                let first_lower = first_ans.to_lowercase();
-                let matched = normalized_options
-                    .iter()
-                    .find(|o| o.to_lowercase() == first_lower)
+                let matched = match_option_exact_or_unique(&normalized_options, first_ans)
                     .cloned()
                     .or_else(|| {
                         if true_syn_re.is_match(first_ans) {
@@ -443,5 +453,20 @@ mod tests {
         let out = validate_and_normalize_questions(vec![sc]);
         assert_eq!(out.len(), 1);
         assert_eq!(out[0].hints, vec!["Hint 1", "Hint 2", "Hint 3"]);
+    }
+
+    #[test]
+    fn prefers_exact_option_match_and_rejects_ambiguous_case_collisions() {
+        let mut exact = base_question(QuestionType::SingleChoice);
+        exact.options = vec!["f(x)".to_string(), "F(x)".to_string(), "f'(x)".to_string()];
+        exact.correct_answer = vec!["F(x)".to_string()];
+
+        let mut ambiguous = base_question(QuestionType::SingleChoice);
+        ambiguous.options = vec!["f(x)".to_string(), "F(x)".to_string()];
+        ambiguous.correct_answer = vec!["f(X)".to_string()];
+
+        let out = validate_and_normalize_questions(vec![exact, ambiguous]);
+        assert_eq!(out.len(), 1);
+        assert_eq!(out[0].correct_answer, vec!["F(x)"]);
     }
 }

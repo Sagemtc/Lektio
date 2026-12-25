@@ -778,6 +778,7 @@ mod tests {
                     misconception: None,
                     criteria_results: None,
                     evaluated_by: EvaluatedBy::Deterministic,
+                    overridden_by_user: None,
                 },
             );
         }
@@ -797,6 +798,9 @@ mod tests {
             generated_by: GeneratedBy::Demo,
             model: Some("demo-mode".to_string()),
             insufficient_material_note: None,
+            context_truncated: None,
+            included_words: None,
+            total_words: None,
             source_document_ids: vec![],
             study_prompt: None,
             teacher_notes: None,
@@ -971,6 +975,7 @@ mod tests {
                 misconception: None,
                 criteria_results: None,
                 evaluated_by: EvaluatedBy::Deterministic,
+                overridden_by_user: None,
             },
         );
         db.save_quiz(&quiz).expect("save skipped quiz");

@@ -56,6 +56,13 @@ export const v2Quiz = {
     luckyGuessesLabel: 'Lucky guesses',
     openStudyHub: 'Open Study Hub',
     reviewDueCards: 'Review Due Cards',
+    markAsCorrect: 'I was right',
+    markedAsCorrectBadge: 'Marked as correct',
+    longMaterialWarning:
+      'Your selected material has {total} words. To fit the AI context window, up to {limit} words will be sampled evenly from the beginning, middle, and end. Add Focus Topics to prioritize specific chapters.',
+    partialCoverageBanner:
+      'This quiz was generated from a balanced sample of {included} of {total} words across your selected material.',
+    gradingProgress: 'Grading {done}/{total}…',
   },
   de: {
     confidenceLabel: 'Sicherheit',
@@ -114,5 +121,12 @@ export const v2Quiz = {
     luckyGuessesLabel: 'Glückstreffer',
     openStudyHub: 'Lern-Hub öffnen',
     reviewDueCards: 'Fällige Karten lernen',
+    markAsCorrect: 'Ich hatte recht',
+    markedAsCorrectBadge: 'Als richtig gewertet',
+    longMaterialWarning:
+      'Dein ausgewähltes Material umfasst {total} Wörter. Für das KI-Kontextfenster werden bis zu {limit} Wörter gleichmäßig aus Anfang, Mitte und Ende ausgewählt. Nutze Fokusthemen, um bestimmte Kapitel zu priorisieren.',
+    partialCoverageBanner:
+      'Dieses Quiz wurde aus einer gleichmäßigen Auswahl von {included} von {total} Wörtern deines Materials erstellt.',
+    gradingProgress: 'Bewerte {done}/{total}…',
   },
 } as const;

@@ -297,6 +297,11 @@ export default function NewSessionPage() {
     ])
   ).slice(0, 18);
 
+  const selectedWordCount = documents
+    .filter((d) => selectedDocIds.includes(d.id))
+    .reduce((sum, d) => sum + d.wordCount, 0);
+  const exceedsContextBudget = selectedWordCount > 36_000;
+
   const removeDocument = (docId: string) => {
     updateDraft((prev) => ({
       ...prev,
@@ -470,6 +475,9 @@ export default function NewSessionPage() {
         generatedBy: data.generatedBy,
         model: data.model,
         insufficientMaterialNote: data.insufficientMaterialNote ?? null,
+        contextTruncated: data.contextTruncated ? true : undefined,
+        includedWords: data.contextTruncated ? data.includedWords : undefined,
+        totalWords: data.contextTruncated ? data.totalWords : undefined,
         sourceDocumentIds: isTopicMode ? [] : selectedDocIds,
         studyPrompt: isTopicMode ? trimmedStudyPrompt : undefined,
         teacherNotes: trimmedTeacherNotes || undefined,
@@ -805,6 +813,23 @@ export default function NewSessionPage() {
                           );
                         })}
                       </div>
+                      {exceedsContextBudget && (
+                        <div
+                          role="status"
+                          className="mt-3 flex items-start gap-2.5 rounded-[6px] border border-partial-border bg-partial-bg p-3 text-xs leading-relaxed text-ink-secondary"
+                        >
+                          <AlertCircle
+                            className="mt-0.5 h-4 w-4 shrink-0 text-partial"
+                            aria-hidden="true"
+                          />
+                          <span>
+                            {interpolate(t.v2Quiz.longMaterialWarning, {
+                              total: selectedWordCount.toLocaleString(),
+                              limit: (36_000).toLocaleString(),
+                            })}
+                          </span>
+                        </div>
+                      )}
                     </div>
                   </div>
                 )}

@@ -4,6 +4,15 @@ import type {
 } from '@/lib/schemas/quiz';
 import { deterministicShuffle } from '@/lib/utils';
 
+function matchOptionExactOrUnique(options: string[], answer: string): string | undefined {
+  const trimmed = answer.trim();
+  const exact = options.find((o) => o === trimmed);
+  if (exact !== undefined) return exact;
+  const lower = trimmed.toLowerCase();
+  const ciMatches = options.filter((o) => o.toLowerCase() === lower);
+  return ciMatches.length === 1 ? ciMatches[0] : undefined;
+}
+
 /**
  * Validate type-specific invariants on Gemini-generated questions,
  * repair minor formatting quirks, and drop irrecoverably malformed items.
@@ -26,10 +35,7 @@ export function validateAndNormalizeQuestions(
 
     if (raw.type === 'single_choice') {
       if (options.length < 2 || correctAnswer.length === 0) continue;
-      // Ensure correctAnswer[0] matches one of the options (case-insensitive repair)
-      const matched = options.find(
-        (o) => o.toLowerCase() === correctAnswer[0].toLowerCase()
-      );
+      const matched = matchOptionExactOrUnique(options, correctAnswer[0]);
       if (!matched) continue;
       valid.push({
         ...raw,
@@ -45,9 +51,7 @@ export function validateAndNormalizeQuestions(
     if (raw.type === 'multiple_select') {
       if (options.length < 3 || correctAnswer.length === 0) continue;
       const matched = correctAnswer
-        .map((ans) =>
-          options.find((o) => o.toLowerCase() === ans.toLowerCase())
-        )
+        .map((ans) => matchOptionExactOrUnique(options, ans))
         .filter((x): x is string => Boolean(x));
       if (matched.length === 0) continue;
       valid.push({
@@ -65,9 +69,7 @@ export function validateAndNormalizeQuestions(
       const normalizedOptions =
         options.length === 2 ? options : ['True', 'False'];
       if (correctAnswer.length === 0) continue;
-      const matched = normalizedOptions.find(
-        (o) => o.toLowerCase() === correctAnswer[0].toLowerCase()
-      );
+      const matched = matchOptionExactOrUnique(normalizedOptions, correctAnswer[0]);
       const fallbackMatch =
         matched ??
         (/^(true|wahr|richtig|yes|ja)$/i.test(correctAnswer[0])

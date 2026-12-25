@@ -206,6 +206,8 @@ pub struct GradingResult {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub criteria_results: Option<Vec<CriterionResult>>,
     pub evaluated_by: EvaluatedBy,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub overridden_by_user: Option<bool>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -242,6 +244,12 @@ pub struct QuizSession {
     pub model: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub insufficient_material_note: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub context_truncated: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub included_words: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub total_words: Option<usize>,
     pub source_document_ids: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub study_prompt: Option<String>,

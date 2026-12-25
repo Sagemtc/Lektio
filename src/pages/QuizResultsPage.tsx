@@ -176,6 +176,28 @@ export default function QuizResultsPage() {
     setQuiz(updated);
     await storageRepo.saveQuiz(updated);
   };
+
+  const handleMarkAsCorrect = async (questionId: string) => {
+    const existing = quiz.results[questionId];
+    const updated: QuizSession = {
+      ...quiz,
+      updatedAt: new Date().toISOString(),
+      results: {
+        ...quiz.results,
+        [questionId]: {
+          ...(existing ?? {
+            feedback: '',
+            evaluatedBy: 'deterministic' as const,
+          }),
+          status: 'correct',
+          score: 1,
+          overriddenByUser: true,
+        },
+      },
+    };
+    setQuiz(updated);
+    await storageRepo.saveQuiz(updated);
+  };
   const topicBreakdown = Array.from(topicMap.entries()).map(([topic, d]) => ({
     topic,
     accuracy: Math.round((d.scoreSum / d.total) * 100),
@@ -656,6 +678,11 @@ export default function QuizResultsPage() {
                           <span>{t.v2Quiz.confidenceCertain}</span>
                         </span>
                       )}
+                      {res?.overriddenByUser && (
+                        <span className="inline-flex items-center gap-1 rounded-[4px] border border-correct-border bg-correct-bg px-1.5 py-0.5 font-mono text-[10px] font-medium text-correct">
+                          {t.v2Quiz.markedAsCorrectBadge}
+                        </span>
+                      )}
                     </div>
                     <ResultBadge status={status} />
                   </div>
@@ -764,6 +791,18 @@ export default function QuizResultsPage() {
                           </button>
                         );
                       })}
+                      {(q.type === 'fill_in_blank' ||
+                        q.type === 'short_answer') &&
+                        (status === 'incorrect' || status === 'partial') && (
+                          <button
+                            type="button"
+                            onClick={() => void handleMarkAsCorrect(q.id)}
+                            className="ml-auto inline-flex items-center gap-1 rounded-full border border-correct-border bg-surface px-2.5 py-0.5 text-[11px] font-medium text-correct transition-colors hover:bg-correct-bg"
+                          >
+                            <Check className="h-3 w-3" aria-hidden="true" />
+                            <span>{t.v2Quiz.markAsCorrect}</span>
+                          </button>
+                        )}
                     </div>
                   )}
 

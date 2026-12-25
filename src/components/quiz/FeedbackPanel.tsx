@@ -39,6 +39,7 @@ interface FeedbackPanelProps {
   fallbackExcerpt?: string | null;
   isLastQuestion: boolean;
   onNext: () => void;
+  onMarkAsCorrect?: () => void;
 }
 
 export function FeedbackPanel({
@@ -51,6 +52,7 @@ export function FeedbackPanel({
   fallbackExcerpt,
   isLastQuestion,
   onNext,
+  onMarkAsCorrect,
 }: FeedbackPanelProps) {
   const { locale, t } = useI18n();
   const isCorrect = result.status === 'correct';
@@ -192,11 +194,18 @@ export function FeedbackPanel({
           </h2>
         </div>
 
-        {result.evaluatedBy === 'demo_rubric' && (
-          <span className="rounded-[4px] border border-partial-border bg-surface px-2 py-0.5 font-mono text-[11px] text-partial">
-            {t.quiz.feedback.demoRubric}
-          </span>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {result.overriddenByUser && (
+            <span className="rounded-[4px] border border-correct-border bg-surface px-2 py-0.5 font-mono text-[11px] font-medium text-correct">
+              {t.v2Quiz.markedAsCorrectBadge}
+            </span>
+          )}
+          {result.evaluatedBy === 'demo_rubric' && (
+            <span className="rounded-[4px] border border-partial-border bg-surface px-2 py-0.5 font-mono text-[11px] text-partial">
+              {t.quiz.feedback.demoRubric}
+            </span>
+          )}
+        </div>
       </div>
 
       {isConfidentMistake && (
@@ -331,38 +340,51 @@ export function FeedbackPanel({
       )}
 
       <div className="mt-5 flex flex-wrap items-center justify-between gap-2.5">
-        {collectionId ? (
-          <button
-            type="button"
-            disabled={isSavingCard}
-            onClick={() => void handleToggleReviewCard()}
-            className={cn(
-              'inline-flex min-h-10 items-center gap-1.5 rounded-[6px] border px-3.5 py-2 text-xs font-medium transition-colors disabled:opacity-50',
-              savedCardId
-                ? 'border-correct-border bg-surface text-correct hover:bg-canvas'
-                : 'border-border-strong bg-surface text-ink-secondary hover:bg-canvas hover:text-ink'
+        <div className="flex flex-wrap items-center gap-2">
+          {collectionId && (
+            <button
+              type="button"
+              disabled={isSavingCard}
+              onClick={() => void handleToggleReviewCard()}
+              className={cn(
+                'inline-flex min-h-10 items-center gap-1.5 rounded-[6px] border px-3.5 py-2 text-xs font-medium transition-colors disabled:opacity-50',
+                savedCardId
+                  ? 'border-correct-border bg-surface text-correct hover:bg-canvas'
+                  : 'border-border-strong bg-surface text-ink-secondary hover:bg-canvas hover:text-ink'
+              )}
+            >
+              {isSavingCard ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                  <span>{t.v2Quiz.savingToDeck}</span>
+                </>
+              ) : savedCardId ? (
+                <>
+                  <BookmarkCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{t.v2Quiz.savedToDeck}</span>
+                </>
+              ) : (
+                <>
+                  <BookmarkPlus className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{t.v2Quiz.saveToDeck}</span>
+                </>
+              )}
+            </button>
+          )}
+          {onMarkAsCorrect &&
+            (question.type === 'fill_in_blank' ||
+              question.type === 'short_answer') &&
+            (result.status === 'incorrect' || result.status === 'partial') && (
+              <button
+                type="button"
+                onClick={onMarkAsCorrect}
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-[6px] border border-correct-border bg-surface px-3.5 py-2 text-xs font-medium text-correct transition-colors hover:bg-canvas"
+              >
+                <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{t.v2Quiz.markAsCorrect}</span>
+              </button>
             )}
-          >
-            {isSavingCard ? (
-              <>
-                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                <span>{t.v2Quiz.savingToDeck}</span>
-              </>
-            ) : savedCardId ? (
-              <>
-                <BookmarkCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{t.v2Quiz.savedToDeck}</span>
-              </>
-            ) : (
-              <>
-                <BookmarkPlus className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{t.v2Quiz.saveToDeck}</span>
-              </>
-            )}
-          </button>
-        ) : (
-          <span />
-        )}
+        </div>
 
         <button
           type="button"

@@ -110,20 +110,63 @@ export function extractTopicsFromSections(
   return topics.slice(0, 24);
 }
 
+export interface ContextBuildResult {
+  context: string;
+  totalWords: number;
+  usedWords: number;
+  totalSections: number;
+  usedSections: number;
+  truncated: boolean;
+}
+
+function spreadIndices(len: number): number[] {
+  if (len === 0) return [];
+  if (len === 1) return [0];
+
+  const order: number[] = [0, len - 1];
+  const seen = new Set<number>(order);
+  const queue: Array<[number, number]> = len > 2 ? [[0, len - 1]] : [];
+
+  while (queue.length > 0) {
+    const next = queue.shift();
+    if (!next) break;
+    const [lo, hi] = next;
+    if (hi <= lo + 1) continue;
+    const mid = lo + Math.floor((hi - lo) / 2);
+    if (!seen.has(mid)) {
+      seen.add(mid);
+      order.push(mid);
+    }
+    if (mid > lo + 1) queue.push([lo, mid]);
+    if (hi > mid + 1) queue.push([mid, hi]);
+  }
+
+  return order;
+}
+
 /**
  * Build a balanced, citation-tagged context string for Gemini within a word budget.
- * Prioritizes sections matching focusTopics while ensuring every selected document
- * is represented.
+ * Prioritizes focus-topic matches, then samples evenly across the start, middle,
+ * and end of every selected document, returning truncation statistics.
  */
-export function buildContextForGemini(
+export function buildContextWithStats(
   documents: ProcessedDocument[],
   selectedDocIds: string[],
   focusTopics: string[],
   customFocus?: string,
-  maxWords = 28000
-): string {
+  maxWords = 36000
+): ContextBuildResult {
   const selectedDocs = documents.filter((d) => selectedDocIds.includes(d.id));
-  if (selectedDocs.length === 0) return '';
+  if (selectedDocs.length === 0) {
+    return {
+      context: '',
+      totalWords: 0,
+      usedWords: 0,
+      totalSections: 0,
+      usedSections: 0,
+      truncated: false,
+    };
+  }
 
   const focusTerms = [
     ...focusTopics.map((t) => t.toLowerCase().trim()),
@@ -135,41 +178,66 @@ export function buildContextForGemini(
       : []),
   ].filter((t) => t.length > 1);
 
-  type ScoredSection = {
+  type CandidateSection = {
     docIndex: number;
     secIndex: number;
-    score: number;
+    focusScore: number;
+    spreadRank: number;
     section: DocumentSection;
   };
 
-  const allExpanded: ScoredSection[] = [];
+  const focusItems: CandidateSection[] = [];
+  const generalItems: CandidateSection[] = [];
+  let totalWords = 0;
+  let totalSections = 0;
+
   selectedDocs.forEach((doc, docIndex) => {
     const expanded = deduplicateSections(doc.sections.flatMap(splitLongSection));
+    const spread = spreadIndices(expanded.length);
+    const rankOf = new Map<number, number>();
+    spread.forEach((idx, rank) => rankOf.set(idx, rank));
+
+    totalSections += expanded.length;
     expanded.forEach((section, secIndex) => {
-      let score = 0;
+      totalWords += section.wordCount;
+      let focusScore = 0;
       if (focusTerms.length > 0) {
         const hay = `${section.heading ?? ''} ${section.content}`.toLowerCase();
         for (const term of focusTerms) {
-          if (hay.includes(term)) score += 10;
+          if (hay.includes(term)) focusScore += 10;
         }
       }
-      // Slight preference for sections with explicit headings
-      if (section.heading) score += 1;
-      allExpanded.push({ docIndex, secIndex, score, section });
+      const item: CandidateSection = {
+        docIndex,
+        secIndex,
+        focusScore,
+        spreadRank: rankOf.get(secIndex) ?? secIndex,
+        section,
+      };
+      if (focusScore > 0) {
+        focusItems.push(item);
+      } else {
+        generalItems.push(item);
+      }
     });
   });
 
-  // Sort by relevance score descending, then round-robin across documents
-  allExpanded.sort((a, b) => {
-    if (b.score !== a.score) return b.score - a.score;
-    if (a.secIndex !== b.secIndex) return a.secIndex - b.secIndex;
+  focusItems.sort((a, b) => {
+    if (b.focusScore !== a.focusScore) return b.focusScore - a.focusScore;
+    if (a.spreadRank !== b.spreadRank) return a.spreadRank - b.spreadRank;
     return a.docIndex - b.docIndex;
   });
 
-  const chosen: ScoredSection[] = [];
+  generalItems.sort((a, b) => {
+    if (a.spreadRank !== b.spreadRank) return a.spreadRank - b.spreadRank;
+    if (a.docIndex !== b.docIndex) return a.docIndex - b.docIndex;
+    return Number(Boolean(b.section.heading)) - Number(Boolean(a.section.heading));
+  });
+
+  const chosen: CandidateSection[] = [];
   let usedWords = 0;
 
-  for (const item of allExpanded) {
+  for (const item of [...focusItems, ...generalItems]) {
     if (usedWords + item.section.wordCount > maxWords && chosen.length > 0) {
       continue;
     }
@@ -183,7 +251,7 @@ export function buildContextForGemini(
     a.docIndex !== b.docIndex ? a.docIndex - b.docIndex : a.secIndex - b.secIndex
   );
 
-  return chosen
+  const context = chosen
     .map(({ section }) => {
       const attrs = [
         `filename="${section.filename.replace(/"/g, "'")}"`,
@@ -197,4 +265,29 @@ export function buildContextForGemini(
       return `[SOURCE ${attrs}]\n${section.content}\n[/SOURCE]`;
     })
     .join('\n\n');
+
+  return {
+    context,
+    totalWords,
+    usedWords,
+    totalSections,
+    usedSections: chosen.length,
+    truncated: chosen.length < totalSections,
+  };
+}
+
+export function buildContextForGemini(
+  documents: ProcessedDocument[],
+  selectedDocIds: string[],
+  focusTopics: string[],
+  customFocus?: string,
+  maxWords = 36000
+): string {
+  return buildContextWithStats(
+    documents,
+    selectedDocIds,
+    focusTopics,
+    customFocus,
+    maxWords
+  ).context;
 }

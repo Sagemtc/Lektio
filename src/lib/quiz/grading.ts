@@ -8,9 +8,10 @@ function normalizeText(value: string): string {
   return value
     .toLowerCase()
     .trim()
+    .replace(/[\u2018\u2019]/g, "'")
     .replace(/[\u2212\u2013\u2014]/g, '-')
     .replace(/(\d),(\d)/g, '$1.$2')
-    .replace(/[!?;:"']/g, '')
+    .replace(/[?;:"]/g, '')
     .replace(/,(?!\d)/g, '')
     .replace(/\.(?!\d)/g, '')
     .replace(/\s+/g, ' ')
@@ -43,27 +44,6 @@ function parseSimpleNumericValue(raw: string): number | null {
   return null;
 }
 
-function levenshtein(a: string, b: string): number {
-  const m = a.length;
-  const n = b.length;
-  const dp: number[][] = Array.from({ length: m + 1 }, () =>
-    Array(n + 1).fill(0)
-  );
-  for (let i = 0; i <= m; i++) dp[i][0] = i;
-  for (let j = 0; j <= n; j++) dp[0][j] = j;
-  for (let i = 1; i <= m; i++) {
-    for (let j = 1; j <= n; j++) {
-      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
-      dp[i][j] = Math.min(
-        dp[i - 1][j] + 1,
-        dp[i][j - 1] + 1,
-        dp[i - 1][j - 1] + cost
-      );
-    }
-  }
-  return dp[m][n];
-}
-
 function isBlankMatch(userVal: string, accepted: string[]): boolean {
   const normUser = normalizeText(userVal);
   if (!normUser) return false;
@@ -80,16 +60,6 @@ function isBlankMatch(userVal: string, accepted: string[]): boolean {
         return true;
       }
     }
-
-    // Tolerate 1-char typo strictly for purely alphabetic prose terms (>= 6 chars)
-    if (
-      normCand.length >= 6 &&
-      /^[a-z\u00C0-\u024F\s]+$/i.test(normCand) &&
-      /^[a-z\u00C0-\u024F\s]+$/i.test(normUser) &&
-      levenshtein(normUser, normCand) <= 1
-    ) {
-      return true;
-    }
   }
   return false;
 }
@@ -102,11 +72,9 @@ export function gradeDeterministicQuestion(
   const isDe = language.toLowerCase().startsWith('de');
 
   if (question.type === 'single_choice' || question.type === 'true_false') {
-    const selected = answer.selectedOptions?.[0] ?? '';
-    const expected = question.correctAnswer[0] ?? '';
-    const isCorrect =
-      normalizeText(selected) !== '' &&
-      normalizeText(selected) === normalizeText(expected);
+    const selected = (answer.selectedOptions?.[0] ?? '').trim();
+    const expected = (question.correctAnswer[0] ?? '').trim();
+    const isCorrect = selected !== '' && selected === expected;
 
     return {
       status: isCorrect ? 'correct' : 'incorrect',
@@ -119,10 +87,10 @@ export function gradeDeterministicQuestion(
 
   if (question.type === 'multiple_select') {
     const selected = new Set(
-      (answer.selectedOptions ?? []).map((s) => normalizeText(s))
+      (answer.selectedOptions ?? []).map((s) => s.trim()).filter(Boolean)
     );
     const expected = new Set(
-      question.correctAnswer.map((s) => normalizeText(s))
+      question.correctAnswer.map((s) => s.trim()).filter(Boolean)
     );
 
     let truePositives = 0;
@@ -221,7 +189,7 @@ export function gradeDeterministicQuestion(
     const userMap = answer.matchedPairs ?? {};
     let correctPairs = 0;
     for (const pair of pairs) {
-      if (normalizeText(userMap[pair.left] ?? '') === normalizeText(pair.right)) {
+      if ((userMap[pair.left] ?? '').trim() === pair.right.trim()) {
         correctPairs++;
       }
     }
@@ -262,7 +230,7 @@ export function gradeDeterministicQuestion(
     const userOrder = answer.orderedItems ?? [];
     let exactMatches = 0;
     expected.forEach((item, idx) => {
-      if (normalizeText(userOrder[idx] ?? '') === normalizeText(item)) {
+      if ((userOrder[idx] ?? '').trim() === item.trim()) {
         exactMatches++;
       }
     });

@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  createDemoCollection,
+  createDemoQuizSession,
+} from '@/lib/demo/sample-data';
+import {
   gradeDeterministicQuestion,
   gradeShortAnswerDemoRubric,
 } from '@/lib/quiz/grading';
@@ -62,7 +66,7 @@ describe('quiz grading', () => {
     ).toBe('incorrect');
   });
 
-  it('grades fill_in_blank with normalization and acceptableAlternatives', () => {
+  it('grades fill_in_blank strictly without typo tolerance', () => {
     const q: QuizQuestion = {
       ...baseFields,
       id: 'q3',
@@ -77,10 +81,100 @@ describe('quiz grading', () => {
     ).toBe('correct');
     expect(
       gradeDeterministicQuestion(q, { blankAnswers: ['oxigen'] }).status
-    ).toBe('correct'); // 1-char typo tolerance
+    ).toBe('incorrect');
     expect(
       gradeDeterministicQuestion(q, { blankAnswers: ['nitrogen'] }).status
     ).toBe('incorrect');
+
+    const nitrateQ: QuizQuestion = {
+      ...baseFields,
+      id: 'q3-nitrate',
+      type: 'fill_in_blank',
+      question: 'The ion NO3− is called ___.',
+      options: [],
+      correctAnswer: ['Nitrate'],
+      acceptableAlternatives: [],
+    };
+    expect(
+      gradeDeterministicQuestion(nitrateQ, { blankAnswers: ['Nitrite'] }).status
+    ).toBe('incorrect');
+    expect(
+      gradeDeterministicQuestion(nitrateQ, { blankAnswers: ['nitrate'] }).status
+    ).toBe('correct');
+  });
+
+  it('preserves prime and factorial symbols and matches choices verbatim', () => {
+    const primeChoice: QuizQuestion = {
+      ...baseFields,
+      id: 'q-prime-mc',
+      type: 'single_choice',
+      question: 'Which notation denotes the derivative of f?',
+      options: ['f(x)', "f'(x)", 'F(x)'],
+      correctAnswer: ["f'(x)"],
+    };
+    expect(
+      gradeDeterministicQuestion(primeChoice, { selectedOptions: ["f'(x)"] }).status
+    ).toBe('correct');
+    expect(
+      gradeDeterministicQuestion(primeChoice, { selectedOptions: ['f(x)'] }).status
+    ).toBe('incorrect');
+    expect(
+      gradeDeterministicQuestion(primeChoice, { selectedOptions: ['F(x)'] }).status
+    ).toBe('incorrect');
+
+    const primeBlank: QuizQuestion = {
+      ...baseFields,
+      id: 'q-prime-fib',
+      type: 'fill_in_blank',
+      question: 'Write the derivative notation for f: ___',
+      options: [],
+      correctAnswer: ["f'(x)"],
+    };
+    expect(
+      gradeDeterministicQuestion(primeBlank, { blankAnswers: ['f(x)'] }).status
+    ).toBe('incorrect');
+    expect(
+      gradeDeterministicQuestion(primeBlank, { blankAnswers: ["f'(x)"] }).status
+    ).toBe('correct');
+
+    const factBlank: QuizQuestion = {
+      ...baseFields,
+      id: 'q-fact-fib',
+      type: 'fill_in_blank',
+      question: 'Number of permutations of n distinct items: ___',
+      options: [],
+      correctAnswer: ['n!'],
+    };
+    expect(
+      gradeDeterministicQuestion(factBlank, { blankAnswers: ['n'] }).status
+    ).toBe('incorrect');
+    expect(
+      gradeDeterministicQuestion(factBlank, { blankAnswers: ['n!'] }).status
+    ).toBe('correct');
+  });
+
+  it('keeps every demo choice question correctAnswer verbatim in options', () => {
+    const col = createDemoCollection();
+    const bioQuiz = createDemoQuizSession({
+      collection: col,
+      questionCount: 20,
+    });
+    const mathQuiz = createDemoQuizSession({
+      collection: { ...col, documents: [], studyPrompt: 'Quadratic equations' },
+      questionCount: 20,
+    });
+    for (const q of [...bioQuiz.questions, ...mathQuiz.questions]) {
+      if (
+        q.type === 'single_choice' ||
+        q.type === 'multiple_select' ||
+        q.type === 'true_false'
+      ) {
+        const optionSet = new Set(q.options.map((o) => o.trim()));
+        for (const ans of q.correctAnswer) {
+          expect(optionSet.has(ans.trim())).toBe(true);
+        }
+      }
+    }
   });
 
   it('grades matching and ordering with partial credit', () => {

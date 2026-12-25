@@ -28,6 +28,7 @@
   "bundle": {
     "active": true,
     "targets": ["appimage", "nsis", "msi"],
+    "createUpdaterArtifacts": true,
     "category": "Education",
     "shortDescription": "Local-first active-learning desktop app with Google Gemini",
     "longDescription": "Import study documents or describe a topic to practice with 7 interactive question types, immediate cited feedback, and local SQLite storage.",
@@ -49,6 +50,14 @@
         "displayLanguageSelector": true,
         "installMode": "currentUser"
       }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDRENEJENEIyOERCNEZFRUYKUldUdi9yU05zdFJMVFhYcVZDU3k0TmtYd0l3NVh6NVdSTW81NnFGdG5kSnBJNUpGWVBCdEJoeFIK",
+      "endpoints": [
+        "https://github.com/Sagemtc/Lektio/releases/latest/download/latest.json"
+      ]
     }
   }
 }

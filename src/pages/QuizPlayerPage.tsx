@@ -22,6 +22,11 @@ import { RichText } from '@/components/RichText';
 import { SourceModeBadge } from '@/components/StatusBadge';
 import { interpolate } from '@/lib/i18n';
 import {
+  gradeExamIncrementally,
+  hasProvidedAnswer,
+  makeSkippedResult,
+} from '@/lib/quiz/exam-grading';
+import {
   gradeDeterministicQuestion,
   gradeShortAnswerDemoRubric,
 } from '@/lib/quiz/grading';
@@ -50,39 +55,6 @@ const DIFFICULTY_STYLES: Record<Difficulty, string> = {
   hard: 'border-incorrect-border bg-incorrect-bg text-incorrect',
 };
 
-function makeSkippedResult(): GradingResult {
-  return {
-    status: 'skipped',
-    score: 0,
-    feedback: '',
-    evaluatedBy: 'deterministic',
-  };
-}
-
-function hasProvidedAnswer(q: QuizQuestion, ans?: UserAnswer): boolean {
-  if (!ans) return false;
-  if (
-    q.type === 'single_choice' ||
-    q.type === 'multiple_select' ||
-    q.type === 'true_false'
-  ) {
-    return (ans.selectedOptions?.length ?? 0) > 0;
-  }
-  if (q.type === 'short_answer') {
-    return Boolean(ans.textAnswer?.trim());
-  }
-  if (q.type === 'fill_in_blank') {
-    return (ans.blankAnswers ?? []).some((b) => b.trim().length > 0);
-  }
-  if (q.type === 'matching') {
-    return q.matchingPairs.every((p) => Boolean(ans.matchedPairs?.[p.left]));
-  }
-  if (q.type === 'ordering') {
-    return true;
-  }
-  return false;
-}
-
 export default function QuizPlayerPage() {
   const { quizId } = useParams<{ quizId: string }>();
   const navigate = useNavigate();
@@ -95,6 +67,10 @@ export default function QuizPlayerPage() {
 
   const [isChecking, setIsChecking] = useState(false);
   const [isFinishingExam, setIsFinishingExam] = useState(false);
+  const [examGradingProgress, setExamGradingProgress] = useState<{
+    done: number;
+    total: number;
+  } | null>(null);
   const [gradeError, setGradeError] = useState<string | null>(null);
   const [scratchpadOpen, setScratchpadOpen] = useState(false);
   const [scratchpadNotes, setScratchpadNotes] = useState<Record<string, string>>({});
@@ -204,7 +180,7 @@ export default function QuizPlayerPage() {
       };
 
       const nextResults = { ...prev.results };
-      if (prev.mode === 'exam' && nextResults[q.id]?.status === 'skipped') {
+      if (prev.mode === 'exam' && nextResults[q.id]) {
         delete nextResults[q.id];
       }
 
@@ -436,55 +412,50 @@ export default function QuizPlayerPage() {
     questionHeadingRef.current?.focus();
   };
 
+  const handleMarkCurrentAsCorrect = async () => {
+    if (!quiz || !currentQuestion || !currentResult) return;
+    const updated: QuizSession = {
+      ...quiz,
+      updatedAt: new Date().toISOString(),
+      results: {
+        ...quiz.results,
+        [currentQuestion.id]: {
+          ...currentResult,
+          status: 'correct',
+          score: 1,
+          overriddenByUser: true,
+        },
+      },
+    };
+    setQuiz(updated);
+    await storageRepo.saveQuiz(updated);
+  };
+
   const handleFinishExam = async (sessionOverride?: QuizSession) => {
     const targetQuiz = sessionOverride ?? quiz;
     if (!targetQuiz) return;
     setGradeError(null);
     setIsFinishingExam(true);
+    setExamGradingProgress({
+      done: Object.keys(targetQuiz.results).length,
+      total: targetQuiz.questions.length,
+    });
 
     try {
-      const nextResults: Record<string, GradingResult> = {
-        ...targetQuiz.results,
-      };
-      const nextAnswers: Record<string, UserAnswer> = {
-        ...targetQuiz.answers,
-      };
-
-      for (const q of targetQuiz.questions) {
-        if (nextResults[q.id]?.status === 'skipped') {
-          continue;
+      const completed = await gradeExamIncrementally(
+        targetQuiz,
+        evaluateQuestion,
+        async (updated, progress) => {
+          setQuiz(updated);
+          setExamGradingProgress(progress);
+          await storageRepo.saveQuiz(updated);
         }
-        const ans =
-          nextAnswers[q.id] ??
-          (q.type === 'ordering'
-            ? {
-                orderedItems:
-                  q.shuffledOrderingItems ??
-                  deterministicShuffle(q.orderingItems, `${q.id}-order`),
-              }
-            : {});
-
-        if (q.type !== 'ordering' && !hasProvidedAnswer(q, ans)) {
-          nextResults[q.id] = makeSkippedResult();
-          continue;
-        }
-
-        nextAnswers[q.id] = ans;
-        nextResults[q.id] = await evaluateQuestion(q, ans, targetQuiz);
-      }
-
-      const now = new Date().toISOString();
-      const completed: QuizSession = {
-        ...targetQuiz,
-        status: 'completed',
-        completedAt: now,
-        updatedAt: now,
-        answers: nextAnswers,
-        results: nextResults,
-      };
+      );
+      setExamGradingProgress(null);
       await completeAndOpenResults(completed);
     } catch (err) {
       isCompletingRef.current = false;
+      setExamGradingProgress(null);
       setGradeError(
         err instanceof Error ? err.message : 'Failed to grade exam.'
       );
@@ -709,6 +680,24 @@ export default function QuizPlayerPage() {
             <span>{quiz.insufficientMaterialNote}</span>
           </div>
         )}
+
+        {quiz.contextTruncated &&
+          quiz.includedWords !== undefined &&
+          quiz.totalWords !== undefined &&
+          quiz.currentIndex === 0 && (
+            <div className="mb-6 flex items-start gap-2.5 rounded-[7px] border border-partial-border bg-partial-bg p-3.5 text-xs leading-relaxed text-ink-secondary">
+              <Info
+                className="mt-0.5 h-4 w-4 shrink-0 text-partial"
+                aria-hidden="true"
+              />
+              <span>
+                {interpolate(t.v2Quiz.partialCoverageBanner, {
+                  included: quiz.includedWords.toLocaleString(),
+                  total: quiz.totalWords.toLocaleString(),
+                })}
+              </span>
+            </div>
+          )}
 
         <article className="rounded-[8px] border border-border-subtle bg-surface p-5 sm:p-8">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle pb-3.5">
@@ -995,7 +984,11 @@ export default function QuizPlayerPage() {
               </div>
               <button
                 type="button"
-                onClick={() => void handleCheckAnswer()}
+                onClick={() =>
+                  void (quiz.mode === 'exam'
+                    ? handleFinishExam()
+                    : handleCheckAnswer())
+                }
                 className="rounded-[5px] border border-incorrect bg-surface px-2.5 py-1 text-xs font-semibold"
               >
                 {t.common.retry}
@@ -1075,7 +1068,14 @@ export default function QuizPlayerPage() {
                     {isFinishingExam ? (
                       <>
                         <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                        <span>{t.quiz.gradingExam}</span>
+                        <span>
+                          {examGradingProgress
+                            ? interpolate(t.v2Quiz.gradingProgress, {
+                                done: examGradingProgress.done,
+                                total: examGradingProgress.total,
+                              })
+                            : t.quiz.gradingExam}
+                        </span>
                       </>
                     ) : (
                       <>
@@ -1113,6 +1113,7 @@ export default function QuizPlayerPage() {
             )}
             isLastQuestion={isLast}
             onNext={() => void goToIndex(quiz.currentIndex + 1)}
+            onMarkAsCorrect={() => void handleMarkCurrentAsCorrect()}
           />
         )}
 

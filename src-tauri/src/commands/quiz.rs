@@ -2,7 +2,7 @@ use serde::Serialize;
 use tauri::State;
 use crate::ai::models::normalize_gemini_model;
 use crate::ai::normalize::validate_and_normalize_questions;
-use crate::documents::chunker::build_context_for_gemini;
+use crate::documents::chunker::{build_context_with_stats, ContextBuildResult};
 use crate::error::{AppError, AppResult};
 use crate::models::quiz::{
     EvaluatedBy, GenerateQuizRequest, GeneratedBy, GradeAnswerRequest, GradingResult, QuizQuestion,
@@ -18,6 +18,9 @@ pub struct GenerateQuizResponse {
     pub model: String,
     pub language: String,
     pub insufficient_material_note: Option<String>,
+    pub context_truncated: bool,
+    pub included_words: usize,
+    pub total_words: usize,
     pub questions: Vec<QuizQuestion>,
 }
 
@@ -47,8 +50,8 @@ pub async fn generate_quiz(
     let stored_model = state.db.get_setting(SETTING_MODEL_KEY)?;
     let model = normalize_gemini_model(stored_model.as_deref());
 
-    let context = if !request.documents.is_empty() && !request.selected_document_ids.is_empty() {
-        build_context_for_gemini(
+    let context_result = if !request.documents.is_empty() && !request.selected_document_ids.is_empty() {
+        build_context_with_stats(
             &request.documents,
             &request.selected_document_ids,
             &request.focus_topics,
@@ -56,8 +59,16 @@ pub async fn generate_quiz(
             36_000,
         )
     } else {
-        String::new()
+        ContextBuildResult {
+            context: String::new(),
+            total_words: 0,
+            used_words: 0,
+            total_sections: 0,
+            used_sections: 0,
+            truncated: false,
+        }
     };
+    let context = context_result.context;
 
     let has_prompt = request
         .study_prompt
@@ -95,6 +106,9 @@ pub async fn generate_quiz(
         model: used_model,
         language,
         insufficient_material_note: data.insufficient_material_note,
+        context_truncated: context_result.truncated,
+        included_words: context_result.used_words,
+        total_words: context_result.total_words,
         questions: normalized_questions,
     })
 }
@@ -130,6 +144,7 @@ pub async fn grade_short_answer(
             misconception: ai_grade.misconception,
             criteria_results: Some(ai_grade.criteria_results),
             evaluated_by: EvaluatedBy::Gemini,
+            overridden_by_user: None,
         },
     })
 }

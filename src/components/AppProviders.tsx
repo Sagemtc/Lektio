@@ -287,14 +287,10 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
   const installNow = useCallback(async () => {
     if (!updateInfo) return;
     setUpdateError(null);
-    if (
-      updateInfo.canAutoInstall &&
-      updateInfo.downloadUrl &&
-      updateInfo.assetName
-    ) {
+    if (updateInfo.canAutoInstall) {
       setUpdateStatus('installing');
       try {
-        await installUpdate(updateInfo.downloadUrl, updateInfo.assetName);
+        await installUpdate();
       } catch (err) {
         setUpdateStatus('available');
         setUpdateError(

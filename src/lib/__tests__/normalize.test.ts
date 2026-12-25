@@ -61,4 +61,25 @@ describe('validateAndNormalizeQuestions', () => {
     ]);
     expect(normalized).toHaveLength(0);
   });
+
+  it('prefers exact option match and rejects ambiguous case-only collisions', () => {
+    const normalized = validateAndNormalizeQuestions([
+      {
+        ...base,
+        type: 'single_choice',
+        question: 'Derivative vs antiderivative',
+        options: ['f(x)', 'F(x)', "f'(x)"],
+        correctAnswer: ['F(x)'],
+      },
+      {
+        ...base,
+        type: 'single_choice',
+        question: 'Ambiguous case',
+        options: ['f(x)', 'F(x)'],
+        correctAnswer: ['f(X)'],
+      },
+    ]);
+    expect(normalized).toHaveLength(1);
+    expect(normalized[0].correctAnswer).toEqual(['F(x)']);
+  });
 });

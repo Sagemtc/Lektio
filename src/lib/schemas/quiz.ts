@@ -125,6 +125,7 @@ export const GradingResultSchema = z.object({
   misconception: z.string().optional(),
   criteriaResults: z.array(CriterionResultSchema).optional(),
   evaluatedBy: z.enum(['deterministic', 'gemini', 'demo_rubric']),
+  overriddenByUser: z.boolean().optional(),
 });
 export type GradingResult = z.infer<typeof GradingResultSchema>;
 
@@ -143,6 +144,9 @@ export const QuizSessionSchema = z.object({
   generatedBy: z.enum(['gemini', 'demo']),
   model: z.string().optional(),
   insufficientMaterialNote: z.string().nullable().optional(),
+  contextTruncated: z.boolean().optional(),
+  includedWords: z.number().int().nonnegative().optional(),
+  totalWords: z.number().int().nonnegative().optional(),
   sourceDocumentIds: z.array(z.string()),
   studyPrompt: z.string().optional(),
   teacherNotes: z.string().optional(),

@@ -79,6 +79,9 @@ export interface GenerateQuizResponse {
   model: string;
   language: string;
   insufficientMaterialNote: string | null;
+  contextTruncated?: boolean;
+  includedWords?: number;
+  totalWords?: number;
   questions: QuizQuestion[];
 }
 
@@ -383,9 +386,6 @@ export async function checkForUpdates(): Promise<UpdateCheckResult> {
   return callCommand<UpdateCheckResult>('check_for_updates');
 }
 
-export async function installUpdate(
-  downloadUrl: string,
-  assetName: string
-): Promise<void> {
-  return callCommand<void>('install_update', { downloadUrl, assetName });
+export async function installUpdate(): Promise<void> {
+  return callCommand<void>('install_update');
 }
