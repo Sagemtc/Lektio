@@ -10,8 +10,10 @@ import {
 import { DICTIONARIES } from '@/lib/i18n';
 import type { TranslationDictionary } from '@/lib/i18n/locales/en';
 import {
+  AUTO_UPDATE_STORAGE_KEY,
   LOCALE_STORAGE_KEY,
   QUIZ_LANGUAGE_STORAGE_KEY,
+  setStoredAutoUpdateEnabled,
   setStoredLocale,
   setStoredQuizLanguage,
 } from '@/lib/i18n/preferences';
@@ -104,6 +106,8 @@ interface UpdateContextValue {
   updateInfo: UpdateCheckResult | null;
   error: string | null;
   dismissed: boolean;
+  autoUpdateEnabled: boolean;
+  setAutoUpdateEnabled: (next: boolean) => void;
   checkNow: () => Promise<void>;
   installNow: () => Promise<void>;
   dismiss: () => void;
@@ -178,6 +182,12 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
       return val === 'de' || val === 'en' || val === 'auto' ? val : 'auto';
     },
     () => 'auto'
+  );
+
+  const autoUpdateEnabled = useSyncExternalStore<boolean>(
+    subscribePrefs,
+    () => window.localStorage.getItem(AUTO_UPDATE_STORAGE_KEY) !== '0',
+    () => true
   );
 
   const [aiConfig, setAiConfig] = useState<DesktopAiAccountStatus | null>(null);
@@ -274,11 +284,17 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
       .then((ver) => setAppVersion(ver))
       .catch(() => undefined);
 
+    if (!autoUpdateEnabled) return;
     const timer = window.setTimeout(() => {
       void runUpdateCheck(false);
     }, 1500);
     return () => window.clearTimeout(timer);
-  }, [runUpdateCheck]);
+  }, [runUpdateCheck, autoUpdateEnabled]);
+
+  const setAutoUpdateEnabled = useCallback((next: boolean) => {
+    setStoredAutoUpdateEnabled(next);
+    window.dispatchEvent(new Event(PREF_EVENT));
+  }, []);
 
   const checkNow = useCallback(async () => {
     await runUpdateCheck(true);
@@ -392,6 +408,8 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
       updateInfo,
       error: updateError,
       dismissed: updateDismissed,
+      autoUpdateEnabled,
+      setAutoUpdateEnabled,
       checkNow,
       installNow,
       dismiss: dismissUpdate,
@@ -402,6 +420,8 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
       updateInfo,
       updateError,
       updateDismissed,
+      autoUpdateEnabled,
+      setAutoUpdateEnabled,
       checkNow,
       installNow,
       dismissUpdate,

@@ -1,5 +1,4 @@
 import { useRef, useState } from 'react';
-import { save } from '@tauri-apps/plugin-dialog';
 import {
   AlertCircle,
   Check,
@@ -20,7 +19,7 @@ import {
 } from '@/lib/storage/backup';
 import { storageRepo } from '@/lib/storage/tauri-sqlite';
 import {
-  dbExportBackupToPath,
+  dbExportBackupWithDialog,
   disconnectGeminiKey,
   isTauriRuntime,
 } from '@/lib/tauri/commands';
@@ -57,14 +56,10 @@ export function PrivacyDataControls({
       const defaultName = `lektio-datenexport-${new Date().toISOString().slice(0, 10)}.json`;
 
       if (isTauriRuntime()) {
-        const targetPath = await save({
-          defaultPath: defaultName,
-          filters: [{ name: 'JSON', extensions: ['json'] }],
-        });
-        if (!targetPath) {
+        const summary = await dbExportBackupWithDialog(defaultName);
+        if (!summary) {
           return;
         }
-        const summary = await dbExportBackupToPath(targetPath);
         setStatusMsg(
           interpolate(t.privacyControls.exportSuccess, {
             collections: summary.collections,
@@ -131,14 +126,24 @@ export function PrivacyDataControls({
         return;
       }
 
-      const [existingCols, existingQuizzes] = await Promise.all([
+      const [existingCols, existingQuizzes, existingCards] = await Promise.all([
         storageRepo.listCollections(),
         storageRepo.listQuizzes(),
+        storageRepo.listReviewCards(),
       ]);
+      const guideColIds = new Set<string>();
+      await Promise.all(
+        existingCols.map(async (c) => {
+          const g = await storageRepo.getStudyGuideByCollection(c.id);
+          if (g) guideColIds.add(c.id);
+        })
+      );
       const analysis = analyzeImportConflicts(
         parsed.data,
         new Set(existingCols.map((c) => c.id)),
-        new Set(existingQuizzes.map((q) => q.id))
+        new Set(existingQuizzes.map((q) => q.id)),
+        new Set(existingCards.map((c) => c.id)),
+        guideColIds
       );
 
       setStrategy('skip');
@@ -189,9 +194,40 @@ export function PrivacyDataControls({
     setPendingImport(null);
     try {
       await storageRepo.clearAllData();
-      await disconnectGeminiKey().catch(() => undefined);
+      try {
+        for (const key of [
+          'lektio_theme',
+          'lektio_accent',
+          'lektio_locale',
+          'lektio_quiz_language',
+          'lektio_onboarding_completed',
+          'lektio_auto_update',
+          'lektio:browser-db:v1',
+        ]) {
+          window.localStorage.removeItem(key);
+        }
+      } catch {
+        // Ignore storage access errors
+      }
       resetDraft();
-      setStatusMsg(t.privacyControls.deleteSuccess);
+      let keyringError: string | null = null;
+      try {
+        await disconnectGeminiKey();
+      } catch (err) {
+        keyringError =
+          err instanceof Error && err.message.trim()
+            ? err.message
+            : 'Keyring access failed.';
+      }
+      if (keyringError) {
+        setErrorMsg(
+          interpolate(t.privacyControls.deleteKeyringWarning, {
+            error: keyringError,
+          })
+        );
+      } else {
+        setStatusMsg(t.privacyControls.deleteSuccess);
+      }
       onDataCleared?.();
     } catch (err) {
       setErrorMsg(
@@ -271,6 +307,9 @@ export function PrivacyDataControls({
                 collections: pendingImport.analysis.totalCollections,
                 quizzes: pendingImport.analysis.totalQuizzes,
               })}
+              {(pendingImport.analysis.totalReviewCards > 0 ||
+                pendingImport.analysis.totalStudyGuides > 0) &&
+                ` · ${pendingImport.analysis.totalReviewCards} card(s) · ${pendingImport.analysis.totalStudyGuides} guide(s)`}
             </p>
           </div>
 

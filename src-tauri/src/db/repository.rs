@@ -15,6 +15,58 @@ use super::Database;
 const AI_TRANSPARENCY_NOTICE: &str =
     "Quizzes with aiGenerated=true were generated using Google Gemini (EU AI Act Art. 50 machine-readable metadata).";
 
+const MAX_RECORD_JSON_BYTES: usize = 15 * 1024 * 1024;
+const MAX_BACKUP_BYTES: usize = 25 * 1024 * 1024;
+const MAX_BATCH_CARDS: usize = 500;
+const MAX_IMPORT_COLLECTIONS: usize = 500;
+const MAX_IMPORT_QUIZZES: usize = 2_000;
+const MAX_IMPORT_CARDS: usize = 10_000;
+const MAX_IMPORT_GUIDES: usize = 500;
+
+fn validate_json_size(json: &str, label: &str) -> AppResult<()> {
+    if json.len() > MAX_RECORD_JSON_BYTES {
+        return Err(AppError::Validation(format!(
+            "{label} exceeds the maximum allowed size."
+        )));
+    }
+    Ok(())
+}
+
+fn validate_quiz_session(quiz: &QuizSession) -> AppResult<()> {
+    if quiz.id.trim().is_empty() || quiz.collection_id.trim().is_empty() {
+        return Err(AppError::Validation(
+            "Quiz ID and collection ID must not be empty.".to_string(),
+        ));
+    }
+    for (qid, res) in &quiz.results {
+        if !res.score.is_finite() || !(0.0..=1.0).contains(&res.score) {
+            return Err(AppError::Validation(format!(
+                "Invalid grading score for question \"{qid}\"."
+            )));
+        }
+    }
+    Ok(())
+}
+
+fn validate_review_card(card: &ReviewCard) -> AppResult<()> {
+    if card.id.trim().is_empty() || card.collection_id.trim().is_empty() {
+        return Err(AppError::Validation(
+            "Review card ID and collection ID must not be empty.".to_string(),
+        ));
+    }
+    if !card.stability.is_finite() || card.stability < 0.0 {
+        return Err(AppError::Validation(
+            "Review card stability must be a non-negative finite number.".to_string(),
+        ));
+    }
+    if !card.difficulty.is_finite() || !(1.0..=10.0).contains(&card.difficulty) {
+        return Err(AppError::Validation(
+            "Review card difficulty must be between 1 and 10.".to_string(),
+        ));
+    }
+    Ok(())
+}
+
 impl Database {
     pub fn list_collections(&self) -> AppResult<Vec<LearningCollection>> {
         let conn = self.lock_conn()?;
@@ -48,7 +100,13 @@ impl Database {
     }
 
     pub fn save_collection(&self, collection: &LearningCollection) -> AppResult<()> {
+        if collection.id.trim().is_empty() || collection.title.trim().is_empty() {
+            return Err(AppError::Validation(
+                "Collection ID and title must not be empty.".to_string(),
+            ));
+        }
         let json = serde_json::to_string(collection)?;
+        validate_json_size(&json, "Collection")?;
         let conn = self.lock_conn()?;
         conn.execute(
             "INSERT INTO collections (id, updated_at, payload_json)
@@ -129,7 +187,9 @@ impl Database {
     }
 
     pub fn save_quiz(&self, quiz: &QuizSession) -> AppResult<()> {
+        validate_quiz_session(quiz)?;
         let json = serde_json::to_string(quiz)?;
+        validate_json_size(&json, "Quiz session")?;
         let conn = self.lock_conn()?;
         conn.execute(
             "INSERT INTO quizzes (id, collection_id, updated_at, payload_json)
@@ -198,7 +258,9 @@ impl Database {
     }
 
     pub fn save_review_card(&self, card: &ReviewCard) -> AppResult<()> {
+        validate_review_card(card)?;
         let json = serde_json::to_string(card)?;
+        validate_json_size(&json, "Review card")?;
         let conn = self.lock_conn()?;
         conn.execute(
             "INSERT INTO review_cards (id, collection_id, due_at, updated_at, payload_json)
@@ -214,6 +276,14 @@ impl Database {
     }
 
     pub fn save_review_cards_batch(&self, cards: &[ReviewCard]) -> AppResult<()> {
+        if cards.len() > MAX_BATCH_CARDS {
+            return Err(AppError::Validation(format!(
+                "Too many review cards in one batch (maximum {MAX_BATCH_CARDS})."
+            )));
+        }
+        for card in cards {
+            validate_review_card(card)?;
+        }
         let mut conn = self.lock_conn()?;
         let tx = conn.transaction()?;
         {
@@ -266,7 +336,13 @@ impl Database {
     }
 
     pub fn save_study_guide(&self, guide: &StudyGuide) -> AppResult<()> {
+        if guide.id.trim().is_empty() || guide.collection_id.trim().is_empty() {
+            return Err(AppError::Validation(
+                "Study guide ID and collection ID must not be empty.".to_string(),
+            ));
+        }
         let json = serde_json::to_string(guide)?;
+        validate_json_size(&json, "Study guide")?;
         let conn = self.lock_conn()?;
         conn.execute(
             "INSERT INTO study_guides (id, collection_id, updated_at, payload_json)
@@ -411,6 +487,41 @@ impl Database {
             return Err(AppError::Validation(
                 "Invalid backup file: expected app \"Lektio\".".to_string(),
             ));
+        }
+        if payload.collections.len() > MAX_IMPORT_COLLECTIONS
+            || payload.quizzes.len() > MAX_IMPORT_QUIZZES
+            || payload.review_cards.len() > MAX_IMPORT_CARDS
+            || payload.study_guides.len() > MAX_IMPORT_GUIDES
+        {
+            return Err(AppError::Validation(
+                "Backup file exceeds maximum allowed item counts.".to_string(),
+            ));
+        }
+        let approx_bytes = serde_json::to_vec(payload)?.len();
+        if approx_bytes > MAX_BACKUP_BYTES {
+            return Err(AppError::Validation(
+                "Backup file exceeds the 25 MB limit.".to_string(),
+            ));
+        }
+        for col in &payload.collections {
+            if col.id.trim().is_empty() || col.title.trim().is_empty() {
+                return Err(AppError::Validation(
+                    "Backup contains a collection with missing ID or title.".to_string(),
+                ));
+            }
+        }
+        for q in &payload.quizzes {
+            validate_quiz_session(&q.session)?;
+        }
+        for card in &payload.review_cards {
+            validate_review_card(card)?;
+        }
+        for guide in &payload.study_guides {
+            if guide.id.trim().is_empty() || guide.collection_id.trim().is_empty() {
+                return Err(AppError::Validation(
+                    "Backup contains a study guide with missing ID or collection ID.".to_string(),
+                ));
+            }
         }
 
         let mut conn = self.lock_conn()?;
@@ -583,14 +694,15 @@ impl Database {
                         .get(&guide.collection_id)
                         .cloned()
                         .unwrap_or_else(|| guide.collection_id.clone());
-                    let next_guide_id =
-                        if seen_guide_ids.contains(&guide.id)
-                            || seen_guide_col_ids.contains(&mapped_col_id)
-                        {
-                            Uuid::new_v4().to_string()
-                        } else {
-                            guide.id.clone()
-                        };
+                    // Never overwrite an existing study guide when its collection was not remapped.
+                    if seen_guide_col_ids.contains(&mapped_col_id) {
+                        continue;
+                    }
+                    let next_guide_id = if seen_guide_ids.contains(&guide.id) {
+                        Uuid::new_v4().to_string()
+                    } else {
+                        guide.id.clone()
+                    };
                     let mut copied = guide.clone();
                     copied.id = next_guide_id.clone();
                     copied.collection_id = mapped_col_id.clone();
@@ -696,7 +808,9 @@ impl Database {
         tx.execute("DELETE FROM review_cards", [])?;
         tx.execute("DELETE FROM study_guides", [])?;
         tx.execute("DELETE FROM collections", [])?;
+        tx.execute("DELETE FROM app_settings", [])?;
         tx.commit()?;
+        conn.execute_batch("PRAGMA secure_delete = ON; PRAGMA wal_checkpoint(TRUNCATE); VACUUM;")?;
         Ok(())
     }
 
@@ -1192,5 +1306,94 @@ mod tests {
         db.import_data(&exported, ImportConflictStrategy::Replace)
             .expect("replace import");
         assert_eq!(db.list_review_cards().expect("cards after replace").len(), 2);
+    }
+
+    #[test]
+    fn clear_all_data_scrubs_plaintext_from_disk_and_settings() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let db_path = dir.path().join("lektio.sqlite3");
+        let db = Database::open(&db_path).expect("open db");
+
+        let sentinel = "SENSITIVE_STUDY_NOTE_SENTINEL_9f8e7d6c5b4a";
+        let mut col = sample_collection("col-secret", "2026-01-01T00:00:00Z");
+        col.teacher_notes = Some(sentinel.to_string());
+        db.save_collection(&col).expect("save col");
+        db.set_setting("selected_model", "gemini-3.5-flash-lite")
+            .expect("save setting");
+
+        db.clear_all_data().expect("clear all");
+        assert_eq!(db.get_setting("selected_model").expect("get setting"), None);
+
+        let raw_db = std::fs::read(&db_path).expect("read db file");
+        assert!(!raw_db.windows(sentinel.len()).any(|w| w == sentinel.as_bytes()));
+        let wal_path = dir.path().join("lektio.sqlite3-wal");
+        if wal_path.exists() {
+            let raw_wal = std::fs::read(&wal_path).expect("read wal file");
+            assert!(!raw_wal.windows(sentinel.len()).any(|w| w == sentinel.as_bytes()));
+        }
+    }
+
+    #[test]
+    fn import_copy_does_not_overwrite_existing_study_guide_without_collection() {
+        let db = Database::open_in_memory().expect("open db");
+        let col = sample_collection("col-existing", "2026-01-01T00:00:00Z");
+        db.save_collection(&col).expect("save col");
+
+        let original = StudyGuide {
+            id: "guide-orig".to_string(),
+            collection_id: "col-existing".to_string(),
+            title: "Original Guide".to_string(),
+            language: "en".to_string(),
+            generated_by: GeneratedBy::Demo,
+            model: None,
+            executive_summary: "KEEP_ME".to_string(),
+            sections: vec![],
+            quick_glossary: vec![],
+            created_at: "2026-01-01T00:00:00Z".to_string(),
+            updated_at: "2026-01-01T00:00:00Z".to_string(),
+        };
+        db.save_study_guide(&original).expect("save orig guide");
+
+        let incoming = LektioDataExport {
+            exported_at: "2026-01-02T00:00:00Z".to_string(),
+            schema_version: 1,
+            app: "Lektio".to_string(),
+            ai_transparency_notice: String::new(),
+            collections: vec![],
+            quizzes: vec![],
+            review_cards: vec![],
+            study_guides: vec![StudyGuide {
+                id: "guide-evil".to_string(),
+                collection_id: "col-existing".to_string(),
+                title: "Overwritten".to_string(),
+                language: "en".to_string(),
+                generated_by: GeneratedBy::Demo,
+                model: None,
+                executive_summary: "OVERWRITTEN".to_string(),
+                sections: vec![],
+                quick_glossary: vec![],
+                created_at: "2026-01-02T00:00:00Z".to_string(),
+                updated_at: "2026-01-02T00:00:00Z".to_string(),
+            }],
+        };
+
+        db.import_data(&incoming, ImportConflictStrategy::Copy)
+            .expect("copy import");
+        let kept = db
+            .get_study_guide_by_collection("col-existing")
+            .expect("get")
+            .expect("exists");
+        assert_eq!(kept.id, "guide-orig");
+        assert_eq!(kept.executive_summary, "KEEP_ME");
+    }
+
+    #[test]
+    fn import_and_save_reject_out_of_range_scores() {
+        let db = Database::open_in_memory().expect("open db");
+        let mut bad_quiz = sample_quiz("q-bad", "col-1", QuizStatus::Completed, 2.5, "Math");
+        assert!(db.save_quiz(&bad_quiz).is_err());
+
+        bad_quiz.results.values_mut().for_each(|r| r.score = f64::NAN);
+        assert!(db.save_quiz(&bad_quiz).is_err());
     }
 }

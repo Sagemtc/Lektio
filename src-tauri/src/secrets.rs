@@ -1,11 +1,12 @@
 use std::sync::Mutex;
+use zeroize::Zeroizing;
 use crate::error::{AppError, AppResult};
 
 const SERVICE_NAME: &str = "com.lektio.desktop";
 const ACCOUNT_NAME: &str = "gemini_api_key";
 
 pub trait SecretStore: Send + Sync {
-    fn get_api_key(&self) -> AppResult<Option<String>>;
+    fn get_api_key(&self) -> AppResult<Option<Zeroizing<String>>>;
     fn set_api_key(&self, api_key: &str) -> AppResult<()>;
     fn delete_api_key(&self) -> AppResult<()>;
 }
@@ -13,16 +14,17 @@ pub trait SecretStore: Send + Sync {
 pub struct OsKeyringStore;
 
 impl SecretStore for OsKeyringStore {
-    fn get_api_key(&self) -> AppResult<Option<String>> {
+    fn get_api_key(&self) -> AppResult<Option<Zeroizing<String>>> {
         let entry = keyring::Entry::new(SERVICE_NAME, ACCOUNT_NAME)
             .map_err(|e| AppError::SecretStore(format!("Failed to access OS credential store: {e}")))?;
         match entry.get_password() {
             Ok(secret) => {
-                let trimmed = secret.trim().to_string();
+                let secret = Zeroizing::new(secret);
+                let trimmed = secret.trim();
                 if trimmed.is_empty() {
                     Ok(None)
                 } else {
-                    Ok(Some(trimmed))
+                    Ok(Some(Zeroizing::new(trimmed.to_string())))
                 }
             }
             Err(keyring::Error::NoEntry) => Ok(None),
@@ -57,11 +59,11 @@ impl SecretStore for OsKeyringStore {
 
 #[derive(Default)]
 pub struct InMemorySecretStore {
-    key: Mutex<Option<String>>,
+    key: Mutex<Option<Zeroizing<String>>>,
 }
 
 impl SecretStore for InMemorySecretStore {
-    fn get_api_key(&self) -> AppResult<Option<String>> {
+    fn get_api_key(&self) -> AppResult<Option<Zeroizing<String>>> {
         let guard = self
             .key
             .lock()
@@ -74,7 +76,7 @@ impl SecretStore for InMemorySecretStore {
             .key
             .lock()
             .map_err(|_| AppError::SecretStore("Secret store mutex poisoned".to_string()))?;
-        *guard = Some(api_key.trim().to_string());
+        *guard = Some(Zeroizing::new(api_key.trim().to_string()));
         Ok(())
     }
 
@@ -116,13 +118,13 @@ mod tests {
     #[test]
     fn in_memory_secret_store_lifecycle() {
         let store = InMemorySecretStore::default();
-        assert_eq!(store.get_api_key().expect("get"), None);
+        assert!(store.get_api_key().expect("get").is_none());
         store.set_api_key("  AIzaSyTest1234567890  ").expect("set");
         assert_eq!(
-            store.get_api_key().expect("get"),
-            Some("AIzaSyTest1234567890".to_string())
+            store.get_api_key().expect("get").as_deref().map(String::as_str),
+            Some("AIzaSyTest1234567890")
         );
         store.delete_api_key().expect("delete");
-        assert_eq!(store.get_api_key().expect("get"), None);
+        assert!(store.get_api_key().expect("get").is_none());
     }
 }

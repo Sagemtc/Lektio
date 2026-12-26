@@ -15,14 +15,21 @@ interface RichTextProps {
   className?: string;
 }
 
+const MAX_MATH_CHARS = 4_000;
+
 function MathSpan({ value, displayMode }: { value: string; displayMode: boolean }) {
   const html = useMemo(() => {
+    if (value.length > MAX_MATH_CHARS) {
+      return null;
+    }
     try {
       return katex.renderToString(value, {
         displayMode,
         throwOnError: false,
         strict: false,
         trust: false,
+        maxSize: 10,
+        maxExpand: 200,
       });
     } catch {
       return null;

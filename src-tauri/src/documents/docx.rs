@@ -1,13 +1,14 @@
 use std::collections::HashSet;
 use std::io::{Cursor, Read};
 use quick_xml::events::Event;
-use quick_xml::Reader;
+use quick_xml::{Reader, XmlVersion};
 use zip::ZipArchive;
 use crate::error::{AppError, AppResult};
 use crate::models::document::DocumentSection;
 use super::text::count_words;
 
 const MAX_UNCOMPRESSED_XML_BYTES: u64 = 20 * 1024 * 1024;
+const MAX_ZIP_ENTRIES: usize = 2_000;
 
 fn read_zip_entry_bounded(
     archive: &mut ZipArchive<Cursor<&[u8]>>,
@@ -35,6 +36,21 @@ fn read_zip_entry_bounded(
     Ok(Some(String::from_utf8_lossy(&buf).into_owned()))
 }
 
+fn resolve_general_ref(r: &quick_xml::events::BytesRef<'_>) -> Option<String> {
+    if let Ok(Some(ch)) = r.resolve_char_ref() {
+        return Some(ch.to_string());
+    }
+    let name = r.xml_content(XmlVersion::Implicit1_0);
+    match name.as_ref() {
+        "amp" => Some("&".to_string()),
+        "lt" => Some("<".to_string()),
+        "gt" => Some(">".to_string()),
+        "quot" => Some("\"".to_string()),
+        "apos" => Some("'".to_string()),
+        _ => None,
+    }
+}
+
 fn collect_heading_style_ids(styles_xml: &str) -> HashSet<String> {
     let mut ids = HashSet::new();
     let mut reader = Reader::from_str(styles_xml);
@@ -45,22 +61,22 @@ fn collect_heading_style_ids(styles_xml: &str) -> HashSet<String> {
         match reader.read_event() {
             Ok(Event::Start(e)) | Ok(Event::Empty(e)) => {
                 let local = e.local_name();
-                if local.as_ref() == b"style" {
+                if local.as_ref() == "style" {
                     current_style_id = e
                         .attributes()
                         .flatten()
-                        .find(|a| a.key.local_name().as_ref() == b"styleId")
-                        .and_then(|a| a.unescape_value().ok())
+                        .find(|a| a.key.local_name().as_ref() == "styleId")
+                        .and_then(|a| a.normalized_value(XmlVersion::Implicit1_0).ok())
                         .map(|v| v.into_owned());
                     is_heading_style = false;
-                } else if local.as_ref() == b"outlineLvl" {
+                } else if local.as_ref() == "outlineLvl" {
                     is_heading_style = true;
-                } else if local.as_ref() == b"name" {
+                } else if local.as_ref() == "name" {
                     if let Some(val) = e
                         .attributes()
                         .flatten()
-                        .find(|a| a.key.local_name().as_ref() == b"val")
-                        .and_then(|a| a.unescape_value().ok())
+                        .find(|a| a.key.local_name().as_ref() == "val")
+                        .and_then(|a| a.normalized_value(XmlVersion::Implicit1_0).ok())
                     {
                         let lower = val.to_lowercase();
                         if lower.starts_with("heading") || lower == "title" {
@@ -70,7 +86,7 @@ fn collect_heading_style_ids(styles_xml: &str) -> HashSet<String> {
                 }
             }
             Ok(Event::End(e)) => {
-                if e.local_name().as_ref() == b"style" {
+                if e.local_name().as_ref() == "style" {
                     if is_heading_style {
                         if let Some(id) = current_style_id.take() {
                             ids.insert(id);
@@ -110,6 +126,11 @@ pub fn parse_docx(
             "Could not read DOCX \"{filename}\". The file may be corrupted or not a valid Word document."
         ))
     })?;
+    if archive.len() > MAX_ZIP_ENTRIES {
+        return Err(AppError::DocumentParse(format!(
+            "\"{filename}\" contains too many archive entries (maximum {MAX_ZIP_ENTRIES})."
+        )));
+    }
 
     let heading_style_ids = read_zip_entry_bounded(&mut archive, "word/styles.xml", filename)?
         .map(|s| collect_heading_style_ids(&s))
@@ -158,27 +179,27 @@ pub fn parse_docx(
             Ok(Event::Start(e)) => {
                 let local = e.local_name();
                 match local.as_ref() {
-                    b"p" => {
+                    "p" => {
                         in_paragraph = true;
                         para_text.clear();
                         para_is_heading = false;
                     }
-                    b"t" if in_paragraph => {
+                    "t" if in_paragraph => {
                         in_text_node = true;
                     }
-                    b"pStyle" if in_paragraph => {
+                    "pStyle" if in_paragraph => {
                         if let Some(val) = e
                             .attributes()
                             .flatten()
-                            .find(|a| a.key.local_name().as_ref() == b"val")
-                            .and_then(|a| a.unescape_value().ok())
+                            .find(|a| a.key.local_name().as_ref() == "val")
+                            .and_then(|a| a.normalized_value(XmlVersion::Implicit1_0).ok())
                         {
                             if is_heading_style_id(&val, &heading_style_ids) {
                                 para_is_heading = true;
                             }
                         }
                     }
-                    b"outlineLvl" if in_paragraph => {
+                    "outlineLvl" if in_paragraph => {
                         para_is_heading = true;
                     }
                     _ => {}
@@ -188,21 +209,21 @@ pub fn parse_docx(
                 let local = e.local_name();
                 if in_paragraph {
                     match local.as_ref() {
-                        b"br" | b"cr" => para_text.push('\n'),
-                        b"tab" => para_text.push(' '),
-                        b"pStyle" => {
+                        "br" | "cr" => para_text.push('\n'),
+                        "tab" => para_text.push(' '),
+                        "pStyle" => {
                             if let Some(val) = e
                                 .attributes()
                                 .flatten()
-                                .find(|a| a.key.local_name().as_ref() == b"val")
-                                .and_then(|a| a.unescape_value().ok())
+                                .find(|a| a.key.local_name().as_ref() == "val")
+                                .and_then(|a| a.normalized_value(XmlVersion::Implicit1_0).ok())
                             {
                                 if is_heading_style_id(&val, &heading_style_ids) {
                                     para_is_heading = true;
                                 }
                             }
                         }
-                        b"outlineLvl" => {
+                        "outlineLvl" => {
                             para_is_heading = true;
                         }
                         _ => {}
@@ -210,15 +231,18 @@ pub fn parse_docx(
                 }
             }
             Ok(Event::Text(t)) if in_text_node => {
-                if let Ok(decoded) = t.unescape() {
-                    para_text.push_str(&decoded);
+                para_text.push_str(&t.xml_content(XmlVersion::Implicit1_0));
+            }
+            Ok(Event::GeneralRef(r)) if in_text_node => {
+                if let Some(resolved) = resolve_general_ref(&r) {
+                    para_text.push_str(&resolved);
                 }
             }
             Ok(Event::End(e)) => {
                 let local = e.local_name();
-                if local.as_ref() == b"t" {
+                if local.as_ref() == "t" {
                     in_text_node = false;
-                } else if local.as_ref() == b"p" && in_paragraph {
+                } else if local.as_ref() == "p" && in_paragraph {
                     in_paragraph = false;
                     let cleaned = para_text.trim().to_string();
                     if !cleaned.is_empty() {

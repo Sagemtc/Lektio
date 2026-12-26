@@ -46,6 +46,8 @@ export const en = {
     checkingButton: 'Checking…',
     retryButton: 'Retry check',
     installErrorFallback: 'Update installation failed.',
+    autoCheckLabel: 'Automatic update checks',
+    autoCheckDesc: 'Check GitHub Releases on startup (can be disabled for offline use).',
   },
   nav: {
     primaryAria: 'Primary',
@@ -424,6 +426,8 @@ export const en = {
     importErrorUnsupportedVersion: 'Unsupported backup version.',
     importErrorInvalidSchema: 'Invalid Lektio backup format.',
     deleteSuccess: 'All local data and API key deleted.',
+    deleteKeyringWarning:
+      'Local database and settings were erased, but your API key could not be removed from the OS keyring: {error}',
     importantTitle: 'Note:',
     importantDesc: 'Removes local SQLite data and keyring entry only.',
     confirmTitle: 'Delete all local data?',
@@ -450,9 +454,9 @@ export const en = {
     s2Body: 'PDF, DOCX, PPTX, TXT, and MD are parsed locally in Rust.',
     s3Title: '3. OS credential store',
     s3Body: 'Your Gemini key is stored in the OS keyring, never in plaintext.',
-    s4Title: '4. Direct Gemini calls',
+    s4Title: '4. Direct Gemini & optional GitHub calls',
     s4Body:
-      'Only image OCR, quiz generation, and short-answer grading contact Google Gemini over HTTPS. Demo Mode and other grading run offline.',
+      'Key verification, image OCR (with EXIF/metadata stripped locally), quiz generation, short-answer grading, study guides, flashcards, Socratic tutor replies, and Feynman checks contact Google Gemini directly over HTTPS. Note that Google AI Studio Free-tier API usage may be governed by different data-usage terms than Paid billing. When enabled in Settings, Lektio also checks GitHub Releases on startup for signed updates. Demo Mode and deterministic grading run offline.',
     s5Title: '5. Export & deletion',
     s5Body: 'Export/import JSON backups or erase all local data anytime in Settings.',
     goToSettings: 'Open Settings',

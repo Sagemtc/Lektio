@@ -1,6 +1,6 @@
-use std::path::PathBuf;
 use tauri::State;
-use crate::error::AppResult;
+use tauri_plugin_dialog::DialogExt;
+use crate::error::{AppError, AppResult};
 use crate::models::backup::{
     DashboardStats, ExportFileSummary, ImportConflictStrategy, ImportSummary, LektioDataExport,
 };
@@ -8,6 +8,26 @@ use crate::models::document::LearningCollection;
 use crate::models::mastery::{ReviewCard, StudyGuide};
 use crate::models::quiz::QuizSession;
 use crate::AppState;
+
+fn sanitize_export_filename(raw: Option<&str>) -> String {
+    let base = raw
+        .unwrap_or("lektio-backup.json")
+        .rsplit(['/', '\\'])
+        .next()
+        .unwrap_or("lektio-backup.json");
+    let cleaned: String = base
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
+        .collect();
+    let trimmed = cleaned.trim_matches('.');
+    if trimmed.is_empty() {
+        "lektio-backup.json".to_string()
+    } else if trimmed.to_lowercase().ends_with(".json") {
+        trimmed.to_string()
+    } else {
+        format!("{trimmed}.json")
+    }
+}
 
 #[tauri::command]
 pub fn db_list_collections(state: State<'_, AppState>) -> AppResult<Vec<LearningCollection>> {
@@ -74,18 +94,48 @@ pub fn db_export_all_data(state: State<'_, AppState>) -> AppResult<LektioDataExp
 }
 
 #[tauri::command]
-pub fn db_export_backup_to_path(
+pub async fn db_export_backup_with_dialog(
+    app: tauri::AppHandle,
     state: State<'_, AppState>,
-    path: String,
-) -> AppResult<ExportFileSummary> {
+    default_filename: Option<String>,
+) -> AppResult<Option<ExportFileSummary>> {
+    let safe_name = sanitize_export_filename(default_filename.as_deref());
+    let (tx, rx) = tokio::sync::oneshot::channel();
+
+    app.dialog()
+        .file()
+        .set_file_name(&safe_name)
+        .add_filter("JSON", &["json"])
+        .save_file(move |file_path| {
+            let _ = tx.send(file_path);
+        });
+
+    let selected = rx
+        .await
+        .map_err(|_| AppError::Io(std::io::Error::other("Save dialog failed to respond.")))?;
+    let Some(file_path) = selected else {
+        return Ok(None);
+    };
+    let target = file_path
+        .into_path()
+        .map_err(|e| AppError::Validation(format!("Invalid export destination: {e}")))?;
+
     let payload = state.db.export_all_data()?;
     let json = serde_json::to_string_pretty(&payload)?;
-    let target = PathBuf::from(path);
-    std::fs::write(target, json)?;
-    Ok(ExportFileSummary {
+    std::fs::write(&target, json)?;
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        if let Err(e) = std::fs::set_permissions(&target, std::fs::Permissions::from_mode(0o600)) {
+            eprintln!("Warning: could not restrict backup file permissions: {e}");
+        }
+    }
+
+    Ok(Some(ExportFileSummary {
         collections: payload.collections.len(),
         quizzes: payload.quizzes.len(),
-    })
+    }))
 }
 
 #[tauri::command]

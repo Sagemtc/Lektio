@@ -36,9 +36,23 @@ pub async fn generate_quiz(
     request: GenerateQuizRequest,
 ) -> AppResult<GenerateQuizResponse> {
     if request.collection_title.trim().is_empty()
+        || request.collection_title.chars().count() > 200
         || request.question_count < 1
         || request.question_count > 25
         || request.question_types.is_empty()
+        || request.focus_topics.len() > 32
+        || request
+            .study_prompt
+            .as_deref()
+            .is_some_and(|s| s.chars().count() > 8_000)
+        || request
+            .teacher_notes
+            .as_deref()
+            .is_some_and(|s| s.chars().count() > 8_000)
+        || request
+            .custom_focus
+            .as_deref()
+            .is_some_and(|s| s.chars().count() > 500)
     {
         return Err(AppError::Validation("Invalid quiz configuration.".to_string()));
     }
@@ -81,12 +95,19 @@ pub async fn generate_quiz(
         ));
     }
 
+    let _permit = state
+        .ai_semaphore
+        .acquire()
+        .await
+        .map_err(|_| AppError::AiRequest("AI service unavailable.".to_string()))?;
+
     let (data, used_model) = state
         .gemini
         .generate_quiz(&request, &context, &api_key, &model)
         .await?;
 
-    let normalized_questions = validate_and_normalize_questions(data.questions);
+    let mut normalized_questions = validate_and_normalize_questions(data.questions);
+    normalized_questions.truncate(request.question_count as usize);
     if normalized_questions.is_empty() {
         return Err(AppError::AiRequest(
             data.insufficient_material_note.unwrap_or_else(|| {
@@ -118,12 +139,23 @@ pub async fn grade_short_answer(
     state: State<'_, AppState>,
     request: GradeAnswerRequest,
 ) -> AppResult<GradeAnswerResponse> {
+    if request.student_answer.chars().count() > 8_000 {
+        return Err(AppError::Validation(
+            "Answer exceeds the maximum length (8,000 characters).".to_string(),
+        ));
+    }
     let api_key = state
         .secrets
         .get_api_key()?
         .ok_or(AppError::AiAuthRequired)?;
     let stored_model = state.db.get_setting(SETTING_MODEL_KEY)?;
     let model = normalize_gemini_model(stored_model.as_deref());
+
+    let _permit = state
+        .ai_semaphore
+        .acquire()
+        .await
+        .map_err(|_| AppError::AiRequest("AI service unavailable.".to_string()))?;
 
     let ai_grade = state
         .gemini

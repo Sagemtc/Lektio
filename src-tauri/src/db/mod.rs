@@ -10,14 +10,22 @@ pub struct Database {
 }
 
 impl Database {
+    #[cfg(unix)]
+    fn restrict_file_mode(path: &Path, mode: u32) {
+        use std::os::unix::fs::PermissionsExt;
+        if path.exists() {
+            if let Err(e) = std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode)) {
+                eprintln!("Warning: could not set permissions on {}: {e}", path.display());
+            }
+        }
+    }
+
     pub fn open(db_path: &Path) -> AppResult<Self> {
         if let Some(parent) = db_path.parent() {
             std::fs::create_dir_all(parent)?;
             #[cfg(unix)]
             {
-                use std::os::unix::fs::PermissionsExt;
-                let perms = std::fs::Permissions::from_mode(0o700);
-                let _ = std::fs::set_permissions(parent, perms);
+                Self::restrict_file_mode(parent, 0o700);
             }
         }
         let conn = Connection::open(db_path)?;
@@ -25,6 +33,13 @@ impl Database {
             conn: Mutex::new(conn),
         };
         db.init_schema()?;
+        #[cfg(unix)]
+        {
+            Self::restrict_file_mode(db_path, 0o600);
+            let db_str = db_path.to_string_lossy();
+            Self::restrict_file_mode(Path::new(&format!("{db_str}-wal")), 0o600);
+            Self::restrict_file_mode(Path::new(&format!("{db_str}-shm")), 0o600);
+        }
         Ok(db)
     }
 
@@ -50,6 +65,7 @@ impl Database {
             "
             PRAGMA journal_mode = WAL;
             PRAGMA foreign_keys = ON;
+            PRAGMA secure_delete = ON;
 
             CREATE TABLE IF NOT EXISTS collections (
                 id TEXT PRIMARY KEY,
@@ -97,6 +113,10 @@ impl Database {
                 ON study_guides(collection_id);
             ",
         )?;
+        let user_version: i64 = conn.query_row("PRAGMA user_version;", [], |row| row.get(0))?;
+        if user_version == 0 {
+            conn.execute_batch("PRAGMA user_version = 1;")?;
+        }
         Ok(())
     }
 }

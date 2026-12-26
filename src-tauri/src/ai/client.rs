@@ -24,6 +24,44 @@ use super::schema::{
 };
 
 const GEMINI_BASE_URL: &str = "https://generativelanguage.googleapis.com/v1beta";
+const MAX_ERROR_MESSAGE_CHARS: usize = 400;
+
+fn sensitive_api_key_header(api_key: &str) -> AppResult<reqwest::header::HeaderValue> {
+    let mut header = reqwest::header::HeaderValue::from_str(api_key.trim())
+        .map_err(|_| AppError::Validation("API key contains invalid characters.".to_string()))?;
+    header.set_sensitive(true);
+    Ok(header)
+}
+
+fn sanitize_error_text(raw: &str) -> String {
+    let cleaned: String = raw
+        .chars()
+        .filter(|c| !c.is_control() || *c == ' ')
+        .take(MAX_ERROR_MESSAGE_CHARS + 1)
+        .collect();
+    let trimmed = cleaned.trim();
+    if trimmed.chars().count() > MAX_ERROR_MESSAGE_CHARS {
+        let truncated: String = trimmed.chars().take(MAX_ERROR_MESSAGE_CHARS).collect();
+        format!("{}…", truncated.trim_end())
+    } else {
+        trimmed.to_string()
+    }
+}
+
+fn is_transient_gemini_error(status: StatusCode, body: &str) -> bool {
+    if status == StatusCode::SERVICE_UNAVAILABLE || body.contains("UNAVAILABLE") {
+        return true;
+    }
+    if status == StatusCode::TOO_MANY_REQUESTS || body.contains("RESOURCE_EXHAUSTED") {
+        let lower = body.to_lowercase();
+        let is_permanent_quota = lower.contains("limit: 0")
+            || lower.contains("limit:0")
+            || lower.contains("free_tier")
+            || lower.contains("billing");
+        return !is_permanent_quota;
+    }
+    false
+}
 
 pub struct GeminiClient {
     http: reqwest::Client,
@@ -70,10 +108,21 @@ impl Default for GeminiClient {
 impl GeminiClient {
     pub fn new() -> Self {
         let http = reqwest::Client::builder()
+            .redirect(reqwest::redirect::Policy::none())
+            .https_only(true)
+            .min_tls_version(reqwest::tls::Version::TLS_1_2)
             .connect_timeout(Duration::from_secs(15))
             .timeout(Duration::from_secs(90))
             .build()
-            .unwrap_or_else(|_| reqwest::Client::new());
+            .unwrap_or_else(|e| {
+                eprintln!("Warning: primary HTTP client builder failed ({e}); using safe fallback.");
+                reqwest::Client::builder()
+                    .redirect(reqwest::redirect::Policy::none())
+                    .connect_timeout(Duration::from_secs(15))
+                    .timeout(Duration::from_secs(90))
+                    .build()
+                    .unwrap_or_else(|_| panic!("Failed to build HTTP client with security policy"))
+            });
         Self { http }
     }
 
@@ -87,10 +136,11 @@ impl GeminiClient {
 
         let target_model = normalize_gemini_model(Some(model));
         let url = format!("{GEMINI_BASE_URL}/models/{target_model}");
+        let key_header = sensitive_api_key_header(trimmed)?;
         let resp = self
             .http
             .get(&url)
-            .header("x-goog-api-key", trimmed)
+            .header("x-goog-api-key", key_header)
             .send()
             .await
             .map_err(|e| {
@@ -136,7 +186,8 @@ impl GeminiClient {
                 }],
                 "generationConfig": {
                     "responseMimeType": "application/json",
-                    "responseJsonSchema": schema
+                    "responseJsonSchema": schema,
+                    "maxOutputTokens": 16384
                 }
             });
 
@@ -177,7 +228,8 @@ impl GeminiClient {
             }],
             "generationConfig": {
                 "responseMimeType": "application/json",
-                "responseJsonSchema": schema
+                "responseJsonSchema": schema,
+                "maxOutputTokens": 2048
             }
         });
 
@@ -208,7 +260,8 @@ impl GeminiClient {
             }],
             "generationConfig": {
                 "responseMimeType": "application/json",
-                "responseJsonSchema": schema
+                "responseJsonSchema": schema,
+                "maxOutputTokens": 12288
             }
         });
 
@@ -239,7 +292,8 @@ impl GeminiClient {
             }],
             "generationConfig": {
                 "responseMimeType": "application/json",
-                "responseJsonSchema": schema
+                "responseJsonSchema": schema,
+                "maxOutputTokens": 2048
             }
         });
 
@@ -269,7 +323,8 @@ impl GeminiClient {
             }],
             "generationConfig": {
                 "responseMimeType": "application/json",
-                "responseJsonSchema": schema
+                "responseJsonSchema": schema,
+                "maxOutputTokens": 2048
             }
         });
 
@@ -300,7 +355,8 @@ impl GeminiClient {
             }],
             "generationConfig": {
                 "responseMimeType": "application/json",
-                "responseJsonSchema": schema
+                "responseJsonSchema": schema,
+                "maxOutputTokens": 8192
             }
         });
 
@@ -322,10 +378,13 @@ impl GeminiClient {
         let encoded = base64::engine::general_purpose::STANDARD.encode(bytes);
 
         let body = json!({
+            "systemInstruction": {
+                "parts": [{ "text": IMAGE_OCR_PROMPT }]
+            },
             "contents": [{
                 "role": "user",
                 "parts": [
-                    { "text": IMAGE_OCR_PROMPT },
+                    { "text": "Transcribe the attached study image." },
                     {
                         "inlineData": {
                             "mimeType": mime_type,
@@ -333,7 +392,10 @@ impl GeminiClient {
                         }
                     }
                 ]
-            }]
+            }],
+            "generationConfig": {
+                "maxOutputTokens": 8192
+            }
         });
 
         self.post_generate_content(&target_model, api_key, &body)
@@ -349,11 +411,12 @@ impl GeminiClient {
         let url = format!("{GEMINI_BASE_URL}/models/{model}:generateContent");
         let mut last_err: Option<AppError> = None;
 
+        let key_header = sensitive_api_key_header(api_key)?;
         for attempt in 0..3u64 {
             let resp = self
                 .http
                 .post(&url)
-                .header("x-goog-api-key", api_key.trim())
+                .header("x-goog-api-key", key_header.clone())
                 .json(body)
                 .send()
                 .await;
@@ -386,10 +449,7 @@ impl GeminiClient {
                         return Ok(content_text);
                     }
 
-                    let is_transient = status == StatusCode::TOO_MANY_REQUESTS
-                        || status == StatusCode::SERVICE_UNAVAILABLE
-                        || text.contains("UNAVAILABLE")
-                        || text.contains("RESOURCE_EXHAUSTED");
+                    let is_transient = is_transient_gemini_error(status, &text);
 
                     let formatted = format_gemini_error(status, &text);
                     last_err = Some(AppError::AiRequest(formatted));
@@ -469,7 +529,7 @@ pub fn format_gemini_error(status: StatusCode, body: &str) -> String {
                 return "Your Gemini API key does not have permission to use the selected model (models like Gemini 4 Neon and Gemini 4 Carbon require a paid API tier). Switch to Gemini 4 Hydrogen, Gemini 3.8 Flash, or Gemini 3.5 Flash-Lite, or enable billing in Google AI Studio.".to_string();
             }
             if !msg.is_empty() {
-                return msg.to_string();
+                return sanitize_error_text(msg);
             }
         }
     }
@@ -481,7 +541,7 @@ pub fn format_gemini_error(status: StatusCode, body: &str) -> String {
         return "Gemini API key authentication failed or key is invalid. Please check your Gemini API key.".to_string();
     }
     if !body.trim().is_empty() {
-        return body.trim().to_string();
+        return sanitize_error_text(body);
     }
     "An unexpected error occurred with the Gemini API.".to_string()
 }
@@ -516,5 +576,19 @@ mod tests {
         }
         let parsed: Simple = parse_json_safely("```json\n{\"ok\":true}\n```").expect("parse");
         assert_eq!(parsed, Simple { ok: true });
+    }
+
+    #[test]
+    fn does_not_retry_permanent_429_and_truncates_raw_error_bodies() {
+        let free_tier = r#"{"error":{"code":429,"status":"RESOURCE_EXHAUSTED","message":"Quota exceeded: limit: 0 for free_tier"}}"#;
+        assert!(!is_transient_gemini_error(StatusCode::TOO_MANY_REQUESTS, free_tier));
+
+        let transient = r#"{"error":{"code":429,"status":"RESOURCE_EXHAUSTED","message":"Too many requests"}}"#;
+        assert!(is_transient_gemini_error(StatusCode::TOO_MANY_REQUESTS, transient));
+
+        let long_raw = "x".repeat(MAX_ERROR_MESSAGE_CHARS + 200);
+        let formatted = format_gemini_error(StatusCode::BAD_GATEWAY, &long_raw);
+        assert!(formatted.ends_with('…'));
+        assert_eq!(formatted.chars().count(), MAX_ERROR_MESSAGE_CHARS + 1);
     }
 }

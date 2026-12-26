@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
-import { open as openFileDialog } from '@tauri-apps/plugin-dialog';
 import {
   AlertCircle,
   ArrowRight,
@@ -36,11 +35,12 @@ import {
   isTauriRuntime,
   parseDocumentFiles,
   parseDocumentPaths,
+  pickAndParseDocuments,
   type IncomingDocumentFile,
 } from '@/lib/tauri/commands';
 import { cn, formatBytes } from '@/lib/utils';
 
-const DIALOG_EXTENSIONS = [
+const _DIALOG_EXTENSIONS = [
   'pdf',
   'docx',
   'pptx',
@@ -52,6 +52,7 @@ const DIALOG_EXTENSIONS = [
   'png',
   'webp',
 ];
+void _DIALOG_EXTENSIONS;
 
 export default function NewSessionPage() {
   const navigate = useNavigate();
@@ -267,13 +268,20 @@ export default function NewSessionPage() {
 
   const handleSelectFilesClick = async () => {
     if (isTauriRuntime()) {
-      const selected = await openFileDialog({
-        multiple: true,
-        filters: [{ name: 'Study Materials', extensions: DIALOG_EXTENSIONS }],
-      });
-      if (!selected) return;
-      const paths = Array.isArray(selected) ? selected : [selected];
-      await handleFilePaths(paths);
+      setUploadErrors([]);
+      try {
+        const res = await pickAndParseDocuments();
+        if (!res) return;
+        applyParsedDocuments(res.documents, res.errors);
+      } catch (err) {
+        setUploadErrors([
+          {
+            filename: 'Files',
+            error:
+              err instanceof Error ? err.message : t.newSession.networkUploadError,
+          },
+        ]);
+      }
       return;
     }
     fileInputRef.current?.click();

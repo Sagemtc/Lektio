@@ -34,9 +34,17 @@ pub fn map_legacy_model(model: &str) -> &str {
     }
 }
 
+pub fn is_available_model(model: &str) -> bool {
+    AVAILABLE_GEMINI_MODELS.contains(&model)
+}
+
 pub fn normalize_gemini_model(model: Option<&str>) -> String {
     match model.map(str::trim).filter(|s| !s.is_empty()) {
-        Some(trimmed) => map_legacy_model(trimmed).to_string(),
+        Some(trimmed) => {
+            let mapped = map_legacy_model(trimmed);
+            sanitize_model_name(Some(mapped))
+                .unwrap_or_else(|| DEFAULT_GEMINI_MODEL.to_string())
+        }
         None => DEFAULT_GEMINI_MODEL.to_string(),
     }
 }
@@ -97,5 +105,9 @@ mod tests {
         assert_eq!(sanitize_model_name(Some("bad model!")), None);
         assert_eq!(sanitize_model_name(Some("ab")), None);
         assert_eq!(sanitize_model_name(None), None);
+        assert_eq!(
+            normalize_gemini_model(Some("../evil/endpoint")),
+            DEFAULT_GEMINI_MODEL
+        );
     }
 }

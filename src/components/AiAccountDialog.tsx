@@ -70,6 +70,8 @@ export function AiAccountDialog({
     if (dialog) {
       dialog.returnValue = '';
     }
+    setApiKey('');
+    setShowKey(false);
     setError(null);
     setSuccessMsg(null);
     setCustomModel(null);

@@ -18,9 +18,21 @@ pub async fn generate_study_guide(
     state: State<'_, AppState>,
     request: GenerateStudyGuideRequest,
 ) -> AppResult<StudyGuide> {
-    if request.collection_id.trim().is_empty() || request.collection_title.trim().is_empty() {
+    if request.collection_id.trim().is_empty()
+        || request.collection_title.trim().is_empty()
+        || request.collection_title.chars().count() > 200
+        || request.focus_topics.len() > 32
+        || request
+            .study_prompt
+            .as_deref()
+            .is_some_and(|s| s.chars().count() > 8_000)
+        || request
+            .teacher_notes
+            .as_deref()
+            .is_some_and(|s| s.chars().count() > 8_000)
+    {
         return Err(AppError::Validation(
-            "Collection ID and title are required to generate a study guide.".to_string(),
+            "Invalid study guide generation request.".to_string(),
         ));
     }
 
@@ -55,10 +67,18 @@ pub async fn generate_study_guide(
         ));
     }
 
-    let (generated, used_model) = state
+    let _permit = state
+        .ai_semaphore
+        .acquire()
+        .await
+        .map_err(|_| AppError::AiRequest("AI service unavailable.".to_string()))?;
+
+    let (mut generated, used_model) = state
         .gemini
         .generate_study_guide(&request, &context, &api_key, &model)
         .await?;
+    generated.sections.truncate(40);
+    generated.quick_glossary.truncate(80);
 
     let now = Utc::now().to_rfc3339();
     let existing = state
@@ -98,9 +118,21 @@ pub async fn ask_socratic_tutor(
     state: State<'_, AppState>,
     request: TutorChatRequest,
 ) -> AppResult<TutorChatResponse> {
-    if request.user_message.trim().is_empty() {
+    if request.user_message.trim().is_empty()
+        || request.user_message.chars().count() > 4_000
+        || request.history.len() > 24
+        || request.history.iter().any(|m| m.content.chars().count() > 4_000)
+        || request
+            .student_answer
+            .as_deref()
+            .is_some_and(|s| s.chars().count() > 8_000)
+        || request
+            .source_excerpt
+            .as_deref()
+            .is_some_and(|s| s.chars().count() > 4_000)
+    {
         return Err(AppError::Validation(
-            "Please enter a question or message for the tutor.".to_string(),
+            "Invalid or oversized tutor request.".to_string(),
         ));
     }
 
@@ -111,10 +143,18 @@ pub async fn ask_socratic_tutor(
     let stored_model = state.db.get_setting(SETTING_MODEL_KEY)?;
     let model = normalize_gemini_model(stored_model.as_deref());
 
-    state
+    let _permit = state
+        .ai_semaphore
+        .acquire()
+        .await
+        .map_err(|_| AppError::AiRequest("AI service unavailable.".to_string()))?;
+
+    let mut reply = state
         .gemini
         .ask_socratic_tutor(&request, &api_key, &model)
-        .await
+        .await?;
+    reply.follow_up_prompts.truncate(6);
+    Ok(reply)
 }
 
 #[tauri::command]
@@ -122,9 +162,18 @@ pub async fn evaluate_feynman_explanation(
     state: State<'_, AppState>,
     request: FeynmanCheckRequest,
 ) -> AppResult<FeynmanCheckResponse> {
-    if request.topic.trim().is_empty() || request.explanation.trim().len() < 10 {
+    if request.topic.trim().is_empty()
+        || request.topic.chars().count() > 200
+        || request.collection_title.chars().count() > 200
+        || request.explanation.trim().len() < 10
+        || request.explanation.chars().count() > 12_000
+        || request
+            .reference_excerpt
+            .as_deref()
+            .is_some_and(|s| s.chars().count() > 4_000)
+    {
         return Err(AppError::Validation(
-            "Please enter a topic and a short explanation (at least 10 characters).".to_string(),
+            "Please enter a valid topic and explanation (10–12,000 characters).".to_string(),
         ));
     }
 
@@ -134,6 +183,12 @@ pub async fn evaluate_feynman_explanation(
         .ok_or(AppError::AiAuthRequired)?;
     let stored_model = state.db.get_setting(SETTING_MODEL_KEY)?;
     let model = normalize_gemini_model(stored_model.as_deref());
+
+    let _permit = state
+        .ai_semaphore
+        .acquire()
+        .await
+        .map_err(|_| AppError::AiRequest("AI service unavailable.".to_string()))?;
 
     let mut result = state
         .gemini
@@ -150,8 +205,18 @@ pub async fn generate_flashcards(
 ) -> AppResult<Vec<ReviewCard>> {
     if request.collection_id.trim().is_empty()
         || request.collection_title.trim().is_empty()
+        || request.collection_title.chars().count() > 200
         || request.card_count < 1
         || request.card_count > 20
+        || request.focus_topics.len() > 32
+        || request
+            .study_prompt
+            .as_deref()
+            .is_some_and(|s| s.chars().count() > 8_000)
+        || request
+            .teacher_notes
+            .as_deref()
+            .is_some_and(|s| s.chars().count() > 8_000)
     {
         return Err(AppError::Validation(
             "Invalid flashcard generation request.".to_string(),
@@ -188,6 +253,12 @@ pub async fn generate_flashcards(
             "Provide readable study documents or a study topic description first.".to_string(),
         ));
     }
+
+    let _permit = state
+        .ai_semaphore
+        .acquire()
+        .await
+        .map_err(|_| AppError::AiRequest("AI service unavailable.".to_string()))?;
 
     let (generated, _used_model) = state
         .gemini

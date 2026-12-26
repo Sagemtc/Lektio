@@ -43,10 +43,14 @@ export type BackupParseResult =
 export interface ImportConflictAnalysis {
   totalCollections: number;
   totalQuizzes: number;
+  totalReviewCards: number;
+  totalStudyGuides: number;
   newCollections: number;
   newQuizzes: number;
   conflictingCollections: number;
   conflictingQuizzes: number;
+  conflictingReviewCards: number;
+  conflictingStudyGuides: number;
   hasConflicts: boolean;
 }
 
@@ -98,7 +102,9 @@ export function parseBackupJson(rawText: string): BackupParseResult {
 export function analyzeImportConflicts(
   incoming: ValidatedBackup,
   existingCollectionIds: Set<string>,
-  existingQuizIds: Set<string>
+  existingQuizIds: Set<string>,
+  existingReviewCardIds: Set<string> = new Set(),
+  existingStudyGuideCollectionIds: Set<string> = new Set()
 ): ImportConflictAnalysis {
   let conflictingCollections = 0;
   for (const col of incoming.collections) {
@@ -110,14 +116,36 @@ export function analyzeImportConflicts(
     if (existingQuizIds.has(quiz.id)) conflictingQuizzes++;
   }
 
+  const incomingCards = incoming.reviewCards ?? [];
+  let conflictingReviewCards = 0;
+  for (const card of incomingCards) {
+    if (existingReviewCardIds.has(card.id)) conflictingReviewCards++;
+  }
+
+  const incomingGuides = incoming.studyGuides ?? [];
+  let conflictingStudyGuides = 0;
+  for (const guide of incomingGuides) {
+    if (existingStudyGuideCollectionIds.has(guide.collectionId)) {
+      conflictingStudyGuides++;
+    }
+  }
+
   return {
     totalCollections: incoming.collections.length,
     totalQuizzes: incoming.quizzes.length,
+    totalReviewCards: incomingCards.length,
+    totalStudyGuides: incomingGuides.length,
     newCollections: incoming.collections.length - conflictingCollections,
     newQuizzes: incoming.quizzes.length - conflictingQuizzes,
     conflictingCollections,
     conflictingQuizzes,
-    hasConflicts: conflictingCollections > 0 || conflictingQuizzes > 0,
+    conflictingReviewCards,
+    conflictingStudyGuides,
+    hasConflicts:
+      conflictingCollections > 0 ||
+      conflictingQuizzes > 0 ||
+      conflictingReviewCards > 0 ||
+      conflictingStudyGuides > 0,
   };
 }
 
@@ -231,6 +259,13 @@ export function buildImportOperations(
     if (strategy === 'copy') {
       const mappedCollectionId =
         remappedCollectionIds.get(guide.collectionId) ?? guide.collectionId;
+      // Do not overwrite an existing study guide when its collection was not remapped.
+      if (
+        !remappedCollectionIds.has(guide.collectionId) &&
+        existingCollectionIds.has(guide.collectionId)
+      ) {
+        continue;
+      }
       const nextGuideId =
         remappedCollectionIds.has(guide.collectionId)
           ? crypto.randomUUID()

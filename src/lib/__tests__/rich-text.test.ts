@@ -65,4 +65,14 @@ describe('RichText parser', () => {
       expect(blocks[0].children[1].type).toBe('strong');
     }
   });
+
+  it('bounds deeply nested blockquotes and unmatched asterisks without crashing', () => {
+    const deepQuote = '> '.repeat(500) + 'leaf text';
+    expect(() => parseRichText(deepQuote)).not.toThrow();
+    const blocks = parseRichText(deepQuote);
+    expect(blocks.length).toBeGreaterThan(0);
+
+    const starBomb = '*'.repeat(2000) + ' a ' + '**'.repeat(1000);
+    expect(() => parseInline(starBomb)).not.toThrow();
+  });
 });

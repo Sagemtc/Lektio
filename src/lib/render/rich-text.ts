@@ -42,10 +42,17 @@ function findClosingDollar(text: string, start: number): number {
   return -1;
 }
 
-export function parseInline(text: string): InlineNode[] {
+const MAX_RECURSION_DEPTH = 8;
+
+export function parseInline(text: string, depth = 0): InlineNode[] {
+  if (depth >= MAX_RECURSION_DEPTH) {
+    return text ? [{ type: 'text', value: text }] : [];
+  }
   const nodes: InlineNode[] = [];
   let buffer = '';
   let i = 0;
+  let noClosingDoubleStar = false;
+  let noClosingSingleStar = false;
 
   const flushBuffer = () => {
     if (buffer) {
@@ -108,31 +115,33 @@ export function parseInline(text: string): InlineNode[] {
     }
 
     // Bold **...**
-    if (ch === '*' && text[i + 1] === '*') {
+    if (ch === '*' && text[i + 1] === '*' && !noClosingDoubleStar) {
       const closeIdx = text.indexOf('**', i + 2);
       if (closeIdx !== -1 && closeIdx > i + 2) {
         flushBuffer();
         nodes.push({
           type: 'strong',
-          children: parseInline(text.slice(i + 2, closeIdx)),
+          children: parseInline(text.slice(i + 2, closeIdx), depth + 1),
         });
         i = closeIdx + 2;
         continue;
       }
+      noClosingDoubleStar = true;
     }
 
     // Italic *...*
-    if (ch === '*' && text[i + 1] !== '*' && text[i + 1] !== ' ') {
+    if (ch === '*' && text[i + 1] !== '*' && text[i + 1] !== ' ' && !noClosingSingleStar) {
       const closeIdx = text.indexOf('*', i + 1);
       if (closeIdx !== -1 && closeIdx > i + 1 && text[closeIdx - 1] !== ' ') {
         flushBuffer();
         nodes.push({
           type: 'em',
-          children: parseInline(text.slice(i + 1, closeIdx)),
+          children: parseInline(text.slice(i + 1, closeIdx), depth + 1),
         });
         i = closeIdx + 1;
         continue;
       }
+      noClosingSingleStar = true;
     }
 
     buffer += ch;
@@ -158,7 +167,12 @@ function isTableSeparatorLine(line: string): boolean {
   return cells.length > 0 && cells.every((c) => /^:?-{2,}:?$/.test(c));
 }
 
-export function parseRichText(input: string): BlockNode[] {
+export function parseRichText(input: string, depth = 0): BlockNode[] {
+  if (depth >= MAX_RECURSION_DEPTH) {
+    return input.trim()
+      ? [{ type: 'paragraph', children: [{ type: 'text', value: input }] }]
+      : [];
+  }
   const normalized = input.replace(/\r\n/g, '\n');
   const lines = normalized.split('\n');
   const blocks: BlockNode[] = [];
@@ -277,7 +291,7 @@ export function parseRichText(input: string): BlockNode[] {
       }
       blocks.push({
         type: 'blockquote',
-        blocks: parseRichText(quoteLines.join('\n')),
+        blocks: parseRichText(quoteLines.join('\n'), depth + 1),
       });
       continue;
     }

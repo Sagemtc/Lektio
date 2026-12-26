@@ -16,10 +16,16 @@ src-tauri/gen/schemas/
 .env
 .env.*
 !.env.example
+*.key
+*.pem
+*.p12
+*.pfx
 
 # Local runtime data & server deploy files
 data/
 deploy/
+*.sqlite
+*.sqlite3*
 
 # Test / coverage / logs
 coverage/
@@ -35,3 +41,4 @@ Thumbs.db
 # Local developer notes
 HANDOFF.md
 handoff.md
+AGENTS.md

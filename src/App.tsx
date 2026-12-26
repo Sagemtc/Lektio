@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { Component, useEffect, useRef } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router';
 import { AppProviders } from '@/components/AppProviders';
 import { AppSidebar } from '@/components/AppSidebar';
@@ -58,25 +58,63 @@ function WindowShell({ children }: { children: React.ReactNode }) {
   );
 }
 
+interface ErrorBoundaryState {
+  hasError: boolean;
+}
+
+class AppErrorBoundary extends Component<
+  { children: React.ReactNode },
+  ErrorBoundaryState
+> {
+  state: ErrorBoundaryState = { hasError: false };
+
+  static getDerivedStateFromError(): ErrorBoundaryState {
+    return { hasError: true };
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="flex min-h-screen flex-col items-center justify-center bg-canvas px-6 text-center text-ink">
+          <h1 className="text-lg font-semibold">Something went wrong</h1>
+          <p className="mt-2 max-w-md text-sm text-ink-secondary">
+            An unexpected rendering error occurred. Reload to continue safely.
+          </p>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="mt-4 rounded-[6px] bg-accent-solid px-4 py-2 text-sm font-medium text-white hover:bg-accent-solid-hover"
+          >
+            Reload
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 export default function App() {
   return (
-    <AppProviders>
-      <a href="#main-content" className="skip-link">
-        Skip to main content
-      </a>
-      <WindowShell>
-        <Routes>
-          <Route path="/" element={<DashboardPage />} />
-          <Route path="/collection/:collectionId" element={<CollectionHubPage />} />
-          <Route path="/review" element={<ReviewPage />} />
-          <Route path="/new" element={<NewSessionPage />} />
-          <Route path="/quiz/:quizId" element={<QuizPlayerPage />} />
-          <Route path="/quiz/:quizId/results" element={<QuizResultsPage />} />
-          <Route path="/settings" element={<SettingsPage />} />
-          <Route path="/privacy" element={<PrivacyPage />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </WindowShell>
-    </AppProviders>
+    <AppErrorBoundary>
+      <AppProviders>
+        <a href="#main-content" className="skip-link">
+          Skip to main content
+        </a>
+        <WindowShell>
+          <Routes>
+            <Route path="/" element={<DashboardPage />} />
+            <Route path="/collection/:collectionId" element={<CollectionHubPage />} />
+            <Route path="/review" element={<ReviewPage />} />
+            <Route path="/new" element={<NewSessionPage />} />
+            <Route path="/quiz/:quizId" element={<QuizPlayerPage />} />
+            <Route path="/quiz/:quizId/results" element={<QuizResultsPage />} />
+            <Route path="/settings" element={<SettingsPage />} />
+            <Route path="/privacy" element={<PrivacyPage />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </WindowShell>
+      </AppProviders>
+    </AppErrorBoundary>
   );
 }

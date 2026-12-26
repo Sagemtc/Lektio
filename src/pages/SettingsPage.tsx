@@ -357,6 +357,20 @@ export default function SettingsPage() {
               >
                 {updateStatusText}
               </p>
+              <label className="mt-2.5 flex cursor-pointer items-center gap-2 text-xs text-ink-secondary">
+                <input
+                  type="checkbox"
+                  checked={updater.autoUpdateEnabled}
+                  onChange={(e) => updater.setAutoUpdateEnabled(e.target.checked)}
+                  className="h-4 w-4 accent-accent-solid"
+                />
+                <span>
+                  <span className="font-medium text-ink">
+                    {t.updater.autoCheckLabel}
+                  </span>{' '}
+                  — {t.updater.autoCheckDesc}
+                </span>
+              </label>
             </div>
 
             <div className="flex shrink-0 flex-wrap items-center gap-2">

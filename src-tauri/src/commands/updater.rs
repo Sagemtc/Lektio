@@ -47,9 +47,22 @@ fn release_url_for_version(version: &str) -> String {
     }
 }
 
-fn is_missing_manifest_error(message: &str) -> bool {
-    let lower = message.to_lowercase();
-    lower.contains("404") || lower.contains("not found") || lower.contains("no release")
+#[cfg(any(target_os = "linux", test))]
+fn find_system_setsid() -> Option<&'static str> {
+    ["/usr/bin/setsid", "/bin/setsid"]
+        .into_iter()
+        .find(|candidate| std::path::Path::new(candidate).is_file())
+}
+
+#[cfg(any(target_os = "linux", test))]
+fn build_setsid_relaunch_command(
+    setsid_bin: &str,
+    appimage_path: &std::path::Path,
+) -> std::process::Command {
+    let mut cmd = std::process::Command::new(setsid_bin);
+    // Use `--` terminator so filenames beginning with `-` are never parsed as flags.
+    cmd.arg("-f").arg("--").arg(appimage_path);
+    cmd
 }
 
 #[cfg(any(target_os = "linux", test))]
@@ -185,24 +198,7 @@ pub async fn check_for_updates(app: tauri::AppHandle) -> AppResult<UpdateCheckRe
             can_auto_install: false,
             will_restart: false,
         }),
-        Err(e) => {
-            let msg = e.to_string();
-            // Releases published before signed updates do not have a latest.json manifest yet.
-            if is_missing_manifest_error(&msg) {
-                return Ok(UpdateCheckResult {
-                    current_version: current_version.clone(),
-                    latest_version: current_version,
-                    update_available: false,
-                    release_url: GITHUB_RELEASES_PAGE.to_string(),
-                    release_notes: None,
-                    asset_name: None,
-                    download_url: None,
-                    can_auto_install: false,
-                    will_restart: false,
-                });
-            }
-            Err(AppError::Update(format!("Could not check for updates: {msg}")))
-        }
+        Err(e) => Err(AppError::Update(format!("Could not check for updates: {e}"))),
     }
 }
 
@@ -230,28 +226,37 @@ pub async fn install_update(app: tauri::AppHandle) -> AppResult<()> {
         use std::time::Duration;
 
         if let Some(appimage_os) = std::env::var_os("APPIMAGE") {
-            let appimage_path = std::path::PathBuf::from(appimage_os);
-            if let Some(parent) = appimage_path.parent() {
-                let mut setsid_cmd = std::process::Command::new("setsid");
-                setsid_cmd.arg("-f").arg(&appimage_path);
-                configure_clean_relaunch_command(&mut setsid_cmd, parent);
+            let raw_path = std::path::PathBuf::from(appimage_os);
+            if let Ok(appimage_path) = std::fs::canonicalize(&raw_path) {
+                if appimage_path.is_file() {
+                    if let Some(parent) = appimage_path.parent() {
+                        let detached = if let Some(setsid_bin) = find_system_setsid() {
+                            let mut setsid_cmd =
+                                build_setsid_relaunch_command(setsid_bin, &appimage_path);
+                            configure_clean_relaunch_command(&mut setsid_cmd, parent);
+                            setsid_cmd
+                                .status()
+                                .map(|status| status.success())
+                                .unwrap_or(false)
+                        } else {
+                            false
+                        };
 
-                let detached = setsid_cmd
-                    .status()
-                    .map(|status| status.success())
-                    .unwrap_or(false);
+                        if !detached {
+                            let mut direct_cmd = std::process::Command::new(&appimage_path);
+                            configure_clean_relaunch_command(&mut direct_cmd, parent);
+                            direct_cmd.spawn().map_err(|e| {
+                                AppError::Update(format!(
+                                    "Update installed, but restart failed: {e}"
+                                ))
+                            })?;
+                            tokio::time::sleep(Duration::from_millis(250)).await;
+                        }
 
-                if !detached {
-                    let mut direct_cmd = std::process::Command::new(&appimage_path);
-                    configure_clean_relaunch_command(&mut direct_cmd, parent);
-                    direct_cmd.spawn().map_err(|e| {
-                        AppError::Update(format!("Update installed, but restart failed: {e}"))
-                    })?;
-                    tokio::time::sleep(Duration::from_millis(250)).await;
+                        app.exit(0);
+                        return Ok(());
+                    }
                 }
-
-                app.exit(0);
-                return Ok(());
             }
         }
     }
@@ -301,5 +306,15 @@ mod tests {
             strip_appimage_mount_paths("/tmp/.mount_only/usr/lib", None),
             ""
         );
+    }
+
+    #[test]
+    fn builds_setsid_command_with_option_terminator_for_hyphen_paths() {
+        let cmd = build_setsid_relaunch_command(
+            "/usr/bin/setsid",
+            std::path::Path::new("/tmp/-Lektio.AppImage"),
+        );
+        let args: Vec<_> = cmd.get_args().collect();
+        assert_eq!(args, vec!["-f", "--", "/tmp/-Lektio.AppImage"]);
     }
 }

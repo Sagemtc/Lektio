@@ -3,6 +3,9 @@ use std::panic::AssertUnwindSafe;
 use crate::error::{AppError, AppResult};
 use crate::models::document::DocumentSection;
 use super::text::{count_words, looks_like_heading};
+use super::MAX_EXTRACTED_TEXT_BYTES;
+
+const MAX_PDF_PAGES: usize = 500;
 
 pub fn build_pdf_sections_from_pages(
     pages: Vec<String>,
@@ -101,6 +104,17 @@ pub fn parse_pdf(
     doc_id: &str,
     filename: &str,
 ) -> AppResult<(Vec<DocumentSection>, u32)> {
+    // Guard against PDF bombs with excessive page counts before full text extraction.
+    let page_check = std::panic::catch_unwind(AssertUnwindSafe(|| lopdf::Document::load_mem(bytes)));
+    if let Ok(Ok(doc)) = page_check {
+        let count = doc.get_pages().len();
+        if count > MAX_PDF_PAGES {
+            return Err(AppError::DocumentParse(format!(
+                "\"{filename}\" has too many pages ({count}). Maximum supported is {MAX_PDF_PAGES} pages."
+            )));
+        }
+    }
+
     let extracted = std::panic::catch_unwind(AssertUnwindSafe(|| {
         pdf_extract::extract_text_from_mem_by_pages(bytes)
     }))
@@ -115,6 +129,19 @@ pub fn parse_pdf(
             "Could not read PDF \"{filename}\". The file may be corrupted, encrypted, or password-protected. ({err})"
         ))
     })?;
+
+    if pages.len() > MAX_PDF_PAGES {
+        return Err(AppError::DocumentParse(format!(
+            "\"{filename}\" has too many pages ({}). Maximum supported is {MAX_PDF_PAGES} pages.",
+            pages.len()
+        )));
+    }
+    let total_bytes: usize = pages.iter().map(String::len).sum();
+    if total_bytes > MAX_EXTRACTED_TEXT_BYTES {
+        return Err(AppError::DocumentParse(format!(
+            "\"{filename}\" exceeds the maximum safe extracted text size (10 MB)."
+        )));
+    }
 
     build_pdf_sections_from_pages(pages, doc_id, filename)
 }

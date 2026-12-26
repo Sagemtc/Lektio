@@ -47,6 +47,8 @@ export const de: TranslationDictionary = {
     checkingButton: 'Prüft…',
     retryButton: 'Erneut prüfen',
     installErrorFallback: 'Update-Installation fehlgeschlagen.',
+    autoCheckLabel: 'Automatische Update-Prüfung',
+    autoCheckDesc: 'Beim Start GitHub Releases prüfen (für Offline-Nutzung abschaltbar).',
   },
   nav: {
     primaryAria: 'Hauptnavigation',
@@ -425,6 +427,8 @@ export const de: TranslationDictionary = {
     importErrorUnsupportedVersion: 'Nicht unterstützte Backup-Version.',
     importErrorInvalidSchema: 'Ungültiges Lektio-Backup-Format.',
     deleteSuccess: 'Alle lokalen Daten und der Schlüssel wurden gelöscht.',
+    deleteKeyringWarning:
+      'Lokale Datenbank und Einstellungen wurden gelöscht, aber der API-Schlüssel konnte nicht aus dem OS-Keyring entfernt werden: {error}',
     importantTitle: 'Hinweis:',
     importantDesc: 'Löscht nur lokale SQLite-Daten und den Keyring-Eintrag.',
     confirmTitle: 'Alle lokalen Daten löschen?',
@@ -451,9 +455,9 @@ export const de: TranslationDictionary = {
     s2Body: 'PDF, DOCX, PPTX, TXT und MD werden lokal in Rust gelesen.',
     s3Title: '3. OS-Schlüsselspeicher',
     s3Body: 'Dein Gemini-Schlüssel liegt sicher im Keyring, nie im Klartext.',
-    s4Title: '4. Direkte Gemini-Anfragen',
+    s4Title: '4. Direkte Gemini- & optionale GitHub-Anfragen',
     s4Body:
-      'Nur Bild-OCR, Quiz-Erstellung und Kurzantworten senden Daten per HTTPS an Google Gemini. Demo und übrige Bewertung laufen offline.',
+      'Schlüsselprüfung, Bild-OCR (Metadaten/EXIF werden lokal entfernt), Quiz-Erstellung, Kurzantwort-Bewertung, Lernleitfäden, Karteikarten, Sokratischer Tutor und Feynman-Checks kontaktieren Google Gemini direkt per HTTPS. Bitte beachte, dass im kostenlosen Google-AI-Studio-Tarif andere Nutzungsbedingungen gelten können als bei aktivierter Abrechnung. Wenn in den Einstellungen aktiviert, prüft Lektio beim Start zudem GitHub Releases auf signierte Updates. Demo-Modus und deterministische Bewertung laufen offline.',
     s5Title: '5. Export & Löschung',
     s5Body: 'JSON-Backups oder vollständiges Löschen jederzeit in den Einstellungen.',
     goToSettings: 'Einstellungen öffnen',

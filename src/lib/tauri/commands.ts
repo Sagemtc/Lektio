@@ -179,6 +179,10 @@ export async function disconnectGeminiKey(): Promise<DesktopAiAccountStatus> {
   return callCommand<DesktopAiAccountStatus>('disconnect_gemini_key');
 }
 
+export async function pickAndParseDocuments(): Promise<DocumentParseResponse | null> {
+  return callCommand<DocumentParseResponse | null>('pick_and_parse_documents');
+}
+
 export async function parseDocumentPaths(
   paths: string[]
 ): Promise<DocumentParseResponse> {
@@ -347,10 +351,12 @@ export async function dbExportAllData(): Promise<LektioDataExport> {
   return callCommand<LektioDataExport>('db_export_all_data');
 }
 
-export async function dbExportBackupToPath(
-  path: string
-): Promise<ExportFileSummary> {
-  return callCommand<ExportFileSummary>('db_export_backup_to_path', { path });
+export async function dbExportBackupWithDialog(
+  defaultFilename?: string
+): Promise<ExportFileSummary | null> {
+  return callCommand<ExportFileSummary | null>('db_export_backup_with_dialog', {
+    defaultFilename,
+  });
 }
 
 export async function dbImportData(

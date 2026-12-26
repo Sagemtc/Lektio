@@ -84,8 +84,8 @@ Missed, partial, skipped, guessed, and confident-mistake items flow straight int
 - **Local-first SQLite (WAL mode):** All collections, extracted text, quizzes, study guides, and review cards stay on your device. No central server, no telemetry, no analytics, no cookies.
 - **OS native credential store:** Your Gemini API key is stored exclusively via `keyring` (Secret Service on Linux, Credential Manager on Windows, Keychain on macOS) — never in plaintext files, SQLite, or browser storage.
 - **Native Rust document parsing:** PDF, DOCX, PPTX, TXT, and Markdown files are parsed locally in Rust with magic-byte validation and strict size/XML caps.
-- **Direct Gemini HTTPS requests:** Only image OCR, content generation, short-answer grading, Feynman checks, and Socratic tutor replies contact Google Gemini directly using your own key.
-- **Cryptographically signed updates & strict CSP:** Releases are verified with minisign public-key signatures before installation, and the WebView runs under a strict `connect-src` CSP restricted to local Tauri IPC.
+- **Direct Gemini HTTPS requests:** Image OCR (with EXIF/XMP metadata stripped locally before upload), quiz/study-guide/flashcard generation, short-answer grading, Feynman checks, and Socratic tutor replies contact Google Gemini directly using your own key (with redirects disabled and HTTPS-only TLS 1.2+).
+- **Cryptographically signed updates & strict CSP:** Releases are verified with minisign public-key signatures before installation. Startup checks against GitHub Releases can be disabled anytime in **Settings**. The WebView runs under a strict CSP restricted to local Tauri IPC.
 - **Full data portability:** Export, import (JSON, backward-compatible with v1 backups), or permanently wipe all local data and saved credentials anytime in **Settings**.
 
 ---

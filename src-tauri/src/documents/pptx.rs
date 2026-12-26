@@ -1,7 +1,7 @@
 use std::io::{Cursor, Read};
 use std::sync::OnceLock;
 use quick_xml::events::Event;
-use quick_xml::Reader;
+use quick_xml::{Reader, XmlVersion};
 use regex::Regex;
 use zip::ZipArchive;
 use crate::error::{AppError, AppResult};
@@ -10,6 +10,22 @@ use super::text::{count_words, looks_like_heading};
 
 const MAX_PPTX_SLIDES: usize = 300;
 const MAX_UNCOMPRESSED_SLIDE_BYTES: u64 = 20 * 1024 * 1024;
+const MAX_ZIP_ENTRIES: usize = 2_000;
+
+fn resolve_general_ref(r: &quick_xml::events::BytesRef<'_>) -> Option<String> {
+    if let Ok(Some(ch)) = r.resolve_char_ref() {
+        return Some(ch.to_string());
+    }
+    let name = r.xml_content(XmlVersion::Implicit1_0);
+    match name.as_ref() {
+        "amp" => Some("&".to_string()),
+        "lt" => Some("<".to_string()),
+        "gt" => Some(">".to_string()),
+        "quot" => Some("\"".to_string()),
+        "apos" => Some("'".to_string()),
+        _ => None,
+    }
+}
 
 fn extract_slide_content(xml: &str) -> (Option<String>, Vec<String>) {
     let mut reader = Reader::from_str(xml);
@@ -28,17 +44,17 @@ fn extract_slide_content(xml: &str) -> (Option<String>, Vec<String>) {
             Ok(Event::Start(e)) => {
                 let local = e.local_name();
                 match local.as_ref() {
-                    b"sp" => {
+                    "sp" => {
                         in_sp = true;
                         sp_is_title = false;
                         sp_text.clear();
                     }
-                    b"ph" if in_sp => {
+                    "ph" if in_sp => {
                         if let Some(ph_type) = e
                             .attributes()
                             .flatten()
-                            .find(|a| a.key.local_name().as_ref() == b"type")
-                            .and_then(|a| a.unescape_value().ok())
+                            .find(|a| a.key.local_name().as_ref() == "type")
+                            .and_then(|a| a.normalized_value(XmlVersion::Implicit1_0).ok())
                         {
                             if ph_type.eq_ignore_ascii_case("title")
                                 || ph_type.eq_ignore_ascii_case("ctrTitle")
@@ -47,11 +63,11 @@ fn extract_slide_content(xml: &str) -> (Option<String>, Vec<String>) {
                             }
                         }
                     }
-                    b"p" => {
+                    "p" => {
                         in_p = true;
                         p_text.clear();
                     }
-                    b"t" if in_p => {
+                    "t" if in_p => {
                         in_t = true;
                     }
                     _ => {}
@@ -59,12 +75,12 @@ fn extract_slide_content(xml: &str) -> (Option<String>, Vec<String>) {
             }
             Ok(Event::Empty(e)) => {
                 let local = e.local_name();
-                if in_sp && local.as_ref() == b"ph" {
+                if in_sp && local.as_ref() == "ph" {
                     if let Some(ph_type) = e
                         .attributes()
                         .flatten()
-                        .find(|a| a.key.local_name().as_ref() == b"type")
-                        .and_then(|a| a.unescape_value().ok())
+                        .find(|a| a.key.local_name().as_ref() == "type")
+                        .and_then(|a| a.normalized_value(XmlVersion::Implicit1_0).ok())
                     {
                         if ph_type.eq_ignore_ascii_case("title")
                             || ph_type.eq_ignore_ascii_case("ctrTitle")
@@ -72,25 +88,32 @@ fn extract_slide_content(xml: &str) -> (Option<String>, Vec<String>) {
                             sp_is_title = true;
                         }
                     }
-                } else if in_p && local.as_ref() == b"br" {
+                } else if in_p && local.as_ref() == "br" {
                     p_text.push(' ');
                 }
             }
             Ok(Event::Text(t)) if in_t => {
-                if let Ok(decoded) = t.unescape() {
-                    p_text.push_str(&decoded);
+                let decoded = t.xml_content(XmlVersion::Implicit1_0);
+                p_text.push_str(&decoded);
+                if in_sp {
+                    sp_text.push_str(&decoded);
+                }
+            }
+            Ok(Event::GeneralRef(r)) if in_t => {
+                if let Some(resolved) = resolve_general_ref(&r) {
+                    p_text.push_str(&resolved);
                     if in_sp {
-                        sp_text.push_str(&decoded);
+                        sp_text.push_str(&resolved);
                     }
                 }
             }
             Ok(Event::End(e)) => {
                 let local = e.local_name();
                 match local.as_ref() {
-                    b"t" => {
+                    "t" => {
                         in_t = false;
                     }
-                    b"p" if in_p => {
+                    "p" if in_p => {
                         in_p = false;
                         let line = p_text.trim().to_string();
                         if !line.is_empty() {
@@ -98,7 +121,7 @@ fn extract_slide_content(xml: &str) -> (Option<String>, Vec<String>) {
                         }
                         p_text.clear();
                     }
-                    b"sp" if in_sp => {
+                    "sp" if in_sp => {
                         in_sp = false;
                         if sp_is_title && title_heading.is_none() {
                             let trimmed = sp_text.trim().to_string();
@@ -135,15 +158,17 @@ pub fn parse_pptx(
             "Could not read PPTX \"{filename}\". The file is not a valid PowerPoint archive."
         ))
     })?;
+    if archive.len() > MAX_ZIP_ENTRIES {
+        return Err(AppError::DocumentParse(format!(
+            "\"{filename}\" contains too many archive entries (maximum {MAX_ZIP_ENTRIES})."
+        )));
+    }
 
     let mut slide_entries: Vec<(u32, String)> = Vec::new();
-    for i in 0..archive.len() {
-        if let Ok(file) = archive.by_index(i) {
-            let name = file.name().to_string();
-            if let Some(caps) = slide_re.captures(&name) {
-                if let Ok(num) = caps[1].parse::<u32>() {
-                    slide_entries.push((num, name));
-                }
+    for name in archive.file_names().flatten() {
+        if let Some(caps) = slide_re.captures(name.as_ref()) {
+            if let Ok(num) = caps[1].parse::<u32>() {
+                slide_entries.push((num, name.into_owned()));
             }
         }
     }
@@ -262,5 +287,20 @@ mod tests {
         assert_eq!(sections[0].heading.as_deref(), Some("First Slide"));
         assert_eq!(sections[1].page, Some(2));
         assert_eq!(sections[1].heading.as_deref(), Some("Second Slide"));
+    }
+
+    #[test]
+    fn rejects_pptx_with_excessive_zip_entries() {
+        let mut buf = Vec::new();
+        {
+            let mut zip = zip::ZipWriter::new(Cursor::new(&mut buf));
+            let opts = SimpleFileOptions::default();
+            for i in 0..=MAX_ZIP_ENTRIES {
+                zip.start_file(format!("junk/{i}.txt"), opts).expect("entry");
+            }
+            zip.finish().expect("finish");
+        }
+        let err = parse_pptx(&buf, "doc-bomb", "bomb.pptx").expect_err("should reject");
+        assert!(err.to_string().contains("too many archive entries"));
     }
 }
