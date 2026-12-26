@@ -198,7 +198,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
   );
 
   const [updateStatus, setUpdateStatus] = useState<UpdateStatus>('idle');
-  const [appVersion, setAppVersion] = useState('2.1.0');
+  const [appVersion, setAppVersion] = useState('2.1.1');
   const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null);
   const [updateError, setUpdateError] = useState<string | null>(null);
   const [updateDismissed, setUpdateDismissed] = useState(false);
