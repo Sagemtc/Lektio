@@ -47,7 +47,7 @@ fn release_url_for_version(version: &str) -> String {
     }
 }
 
-#[cfg(any(target_os = "linux", test))]
+#[cfg(target_os = "linux")]
 fn find_system_setsid() -> Option<&'static str> {
     ["/usr/bin/setsid", "/bin/setsid"]
         .into_iter()
